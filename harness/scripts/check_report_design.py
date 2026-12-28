@@ -13,10 +13,10 @@ from collections import Counter
 from dataclasses import dataclass, field
 from itertools import combinations
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from card_layout import RIGHT, Tile, side_problem, sub_position, tile_of  # noqa: E402
+from card_layout import RIGHT, Tile, side_problem, side_waste, sub_position, tile_of  # noqa: E402
 from fit_tables import measure_table  # noqa: E402
 from header_rows import KINDS, SELECT_ALL, date_table, filter_inset, filter_kind, rows_of, shows_all  # noqa: E402
 from header_gap import header_and_body  # noqa: E402
@@ -126,11 +126,12 @@ def wrong_corners(visual: Visual, radius: Dict[str, Optional[float]]) -> bool:
 
 
 def read_side_tile(
-    kind: str, objects: Dict[str, Any], mains: List[str], width: float, height: float, themes: List[Dict[str, Any]]
+    kind: str, objects: Dict[str, Any], mains: List[str], width: float, height: float, themes: List[Dict[str, Any]],
+    labels: Iterable[str] = (),
 ) -> Optional[Tile]:
     if kind != "cardVisual":
         return None
-    tile = tile_of(objects, mains, width, height)
+    tile = tile_of(objects, mains, width, height, labels)
     position = sub_position(objects) or theme_value(themes, kind, "referenceLabelLayout", "position")
     return tile if tile.rows and position == RIGHT else None
 
@@ -217,7 +218,9 @@ def load_pbir(folder: Path) -> Tuple[str, List[Page]]:
                     visual["visualType"], visual.get("objects", {}),
                     [p.get("queryRef", "") for p in
                      visual.get("query", {}).get("queryState", {}).get("Data", {}).get("projections", [])],
-                    pos["width"], pos["height"], themes),
+                    pos["width"], pos["height"], themes,
+                    [p.get("displayName") or p.get("nativeQueryRef", "") for p in
+                     visual.get("query", {}).get("queryState", {}).get("Data", {}).get("projections", [])]),
             ))
         pages.append(page)
     return theme.get("customTheme", {}).get("name", ""), pages
@@ -299,7 +302,13 @@ def check_page(page: Page, config: Optional[ProjectConfig] = None) -> List[Tuple
             found.append((ERROR, "L14", f"{v.label}: các cột rộng hơn khung nên phải cuộn ngang"))
 
     for v in page.visuals:
-        problem = side_problem(v.side_tile, config["cardSideWidth"]) if v.side_tile and not v.hidden else ""
+        if not v.side_tile or v.hidden:
+            continue
+        problem = side_problem(v.side_tile, config["cardRowWidth"])
+        waste = "" if problem else side_waste(v.side_tile, config["cardRowWidth"])
+        if waste:
+            found.append((WARN, "L16", f"{v.label}: thừa khoảng trống, {waste}; "
+                                       "thu hẹp card, thêm ô hoặc chạy lại build_card.py"))
         if problem:
             found.append((ERROR, "L16", f"{v.label}: chỉ số con ở bên phải sẽ bị cắt, {problem}; "
                                         "đặt lại ở dưới hoặc nới ô"))

@@ -1,12 +1,12 @@
 {
-  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.4.0/schema.json",
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.16.0/schema.json",
   "name": "5218c50f3f2bbcd741b8",
   "position": {
     "x": 24,
     "y": 200,
-    "width": 928,
-    "height": 560,
     "z": 24000,
+    "height": 264,
+    "width": 928,
     "tabOrder": 24000
   },
   "visual": {
@@ -175,13 +175,6 @@
                   "Value": "true"
                 }
               }
-            },
-            "styleSubtotals": {
-              "expr": {
-                "Literal": {
-                  "Value": "true"
-                }
-              }
             }
           },
           "selector": {
@@ -205,13 +198,6 @@
               }
             },
             "styleTotal": {
-              "expr": {
-                "Literal": {
-                  "Value": "true"
-                }
-              }
-            },
-            "styleSubtotals": {
               "expr": {
                 "Literal": {
                   "Value": "true"
@@ -245,13 +231,6 @@
                   "Value": "true"
                 }
               }
-            },
-            "styleSubtotals": {
-              "expr": {
-                "Literal": {
-                  "Value": "true"
-                }
-              }
             }
           },
           "selector": {
@@ -275,13 +254,6 @@
               }
             },
             "styleTotal": {
-              "expr": {
-                "Literal": {
-                  "Value": "true"
-                }
-              }
-            },
-            "styleSubtotals": {
               "expr": {
                 "Literal": {
                   "Value": "true"
@@ -315,8 +287,29 @@
                   "Value": "true"
                 }
               }
+            }
+          },
+          "selector": {
+            "metadata": "Measure.Measure B Diff % PM"
+          }
+        },
+        {
+          "properties": {
+            "alignment": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Right'"
+                }
+              }
             },
-            "styleSubtotals": {
+            "styleHeader": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "styleTotal": {
               "expr": {
                 "Literal": {
                   "Value": "true"
@@ -325,7 +318,7 @@
             }
           },
           "selector": {
-            "metadata": "Measure.Measure B Diff % PM"
+            "metadata": "Measure.Measure C"
           }
         },
         {
@@ -360,7 +353,7 @@
             }
           },
           "selector": {
-            "metadata": "Measure.Measure C"
+            "metadata": "Measure.Measure D"
           }
         }
       ],
@@ -406,6 +399,76 @@
           "selector": {
             "metadata": "Measure.Measure B Diff % PM"
           }
+        },
+        {
+          "properties": {
+            "value": {
+              "expr": {
+                "Literal": {
+                  "Value": "220D"
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "Nhóm.Nhóm"
+          }
+        },
+        {
+          "properties": {
+            "value": {
+              "expr": {
+                "Literal": {
+                  "Value": "117D"
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "Measure.Measure A"
+          }
+        },
+        {
+          "properties": {
+            "value": {
+              "expr": {
+                "Literal": {
+                  "Value": "117D"
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "Measure.Measure B"
+          }
+        },
+        {
+          "properties": {
+            "value": {
+              "expr": {
+                "Literal": {
+                  "Value": "117D"
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "Measure.Measure C"
+          }
+        },
+        {
+          "properties": {
+            "value": {
+              "expr": {
+                "Literal": {
+                  "Value": "117D"
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "Measure.Measure D"
+          }
         }
       ],
       "columnHeaders": [
@@ -422,6 +485,13 @@
               "expr": {
                 "Literal": {
                   "Value": "'Calibri'"
+                }
+              }
+            },
+            "autoSizeColumnWidth": {
+              "expr": {
+                "Literal": {
+                  "Value": "false"
                 }
               }
             }

@@ -1,30 +1,30 @@
 table 'Dữ liệu'
 	lineageTag: d9199960-6bb7-515f-bb8f-c0d46296ab06
 
-	column 'Ngày'
+	column Ngày
 		dataType: dateTime
+		isHidden
 		formatString: dd/mm/yyyy
 		lineageTag: 7901067b-497a-5260-8da2-3aed4d7a7703
 		summarizeBy: none
 		isNameInferred
 		sourceColumn: [Ngày]
-		isHidden
 
-	column 'Nhóm'
+	column Nhóm
 		dataType: string
+		isHidden
 		lineageTag: b7445b11-2352-5fd8-9c56-6d36a6e07fc8
 		summarizeBy: none
 		isNameInferred
 		sourceColumn: [Nhóm]
-		isHidden
 
-	column 'Loại'
+	column Loại
 		dataType: string
+		isHidden
 		lineageTag: 2d632338-77ff-5284-ab9a-c6bd218cfb39
 		summarizeBy: none
 		isNameInferred
 		sourceColumn: [Loại]
-		isHidden
 
 	column 'Giá trị'
 		dataType: int64
@@ -85,3 +85,4 @@ table 'Dữ liệu'
 				        "Số lượng", INT([plan] * [wave] / (250000 + 25000 * [n])),
 				        "Số đạt", INT([plan] * [wave] / (250000 + 25000 * [n]) * (0.5 + 0.05 * [n] + 0.03 * [t]))
 				    )
+

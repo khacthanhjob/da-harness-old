@@ -259,13 +259,13 @@ table Measure
 
 	column Value
 		dataType: string
+		isHidden
 		lineageTag: 17604a1a-0cd4-5c0e-9732-d0377c5719e9
 		summarizeBy: none
 		isNameInferred
 		sourceColumn: [Value]
-		isHidden
 
 	partition Measure = calculated
 		mode: import
-		source =
-				ROW("Value", "")
+		source = ROW("Value", "")
+

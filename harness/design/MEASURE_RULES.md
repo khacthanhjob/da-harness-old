@@ -33,7 +33,7 @@ Mỗi ô của card có một chỉ số chính và các dòng phụ, mặc đ�
 | Value | `compare`, màu trung tính | "1.2 tỷ" |
 | Detail | `change`, màu chữ theo `color`, nền trong suốt 100% | "(+0.2 tỷ \| 17.0% ▲)", ngay sau giá trị |
 
-- Layout: Style **Tabular**, Arrangement **Rows**, Value area 15%. Power BI chia phần còn lại **đều** cho tên kỳ và thay đổi, nên Value area càng lớn thì thay đổi càng dễ bị cắt "...". Vẫn bị cắt thì nới rộng ô hoặc bớt số ô trên một hàng: mỗi ô cần khoảng 360 px, hoặc 800 px khi dòng phụ ở bên phải số chính. Display units để None, Show blank as "–" ở Value và một dấu cách ở Detail.
+- Layout: Style **Tabular**, Arrangement **Rows**, Value area 15%. Power BI chia phần còn lại **đều** cho tên kỳ và thay đổi, nên Value area càng lớn thì thay đổi càng dễ bị cắt "...". Vẫn bị cắt thì nới rộng ô hoặc bớt số ô trên một hàng: mỗi ô cần khoảng 360 px, hoặc 585 px khi dòng phụ ở bên phải số chính. Display units để None, Show blank as "–" ở Value và một dấu cách ở Detail.
 - Dấu +/- nằm ở giá trị thay đổi. Tỉ lệ không lặp lại dấu, chiều đã có mũi tên. Tỉ lệ từ 1000% trở lên ghi ">999%".
 - `main`, `compare` và `change` tự rút gọn số theo cùng một cách ghi đơn vị (đổi ở `numberFormats` trong `measure_templates.json`), nên số chính và dòng phụ luôn khớp nhau. Không đặt thẳng measure chính lên card với Display units Auto: Power BI sẽ ghi "1.4bn" cạnh dòng phụ "1.2 tỷ".
 - `label` là nhãn chữ, chỉ dùng ở nơi không nhận định dạng động.

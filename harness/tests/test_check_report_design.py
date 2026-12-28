@@ -35,9 +35,14 @@ class CheckPageTest(unittest.TestCase):
     def test_sub_measures_on_the_right_need_room(self):
         def card(*tile):
             return Visual("cardVisual", 0, 0, 1500, 96, None, side_tile=Tile(*tile))
-        self.assertEqual(codes(card(840, 96, 3)), [])
-        self.assertEqual(codes(card(600, 96, 1)), ["L16"])
-        self.assertEqual(codes(card(840, 60, 2)), ["L16"])
+        self.assertEqual(codes(card(620, 96, 3, 160, 28)), [])
+        self.assertEqual(codes(card(560, 96, 1, 160, 30)), ["L16"])  # too narrow
+        self.assertEqual(codes(card(620, 60, 2, 160, 28)), ["L16"])  # too low
+        self.assertEqual(codes(card(620, 96, 2, 160, 50)), ["L16"])  # rows cut off by the half for the main number
+        self.assertEqual(codes(card(620, 96, 2, 160, 15)), ["L16"])  # main number cut off
+        for tile in ((1200, 96, 2, 160, 14), (780, 96, 2, 160, 46)):
+            found = check_page(Page("P", 1920, 900, [card(*tile)]))
+            self.assertEqual([(level, code) for level, code, _ in found], [("NHẮC", "L16")])  # mostly empty
 
     def test_reads_the_tiles_of_a_card(self):
         def value(text):
@@ -51,11 +56,12 @@ class CheckPageTest(unittest.TestCase):
 
         def tile(objects, themes=()):
             return read_side_tile("cardVisual", objects, ["a", "b", "c"], 1008, 208, list(themes))
-        self.assertEqual(tile(objects), Tile(500, 100, 2))
+        self.assertEqual(tile(objects)[:3], (500, 100, 2))
+        self.assertEqual(tile(objects).share, 50)
         del objects["referenceLabelLayout"]
         self.assertIsNone(tile(objects))
         theme = {"visualStyles": {"cardVisual": {"*": {"referenceLabelLayout": [{"position": "right"}]}}}}
-        self.assertEqual(tile(objects, [theme]), Tile(500, 100, 2))
+        self.assertEqual(tile(objects, [theme])[:3], (500, 100, 2))
         self.assertIsNone(tile({}, [theme]))  # no sub-measures
 
     def test_layout(self):

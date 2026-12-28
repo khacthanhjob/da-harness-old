@@ -43,6 +43,13 @@ class PairColumnsTest(unittest.TestCase):
         self.assertEqual(self.pairs(column("A"), column("B"), column("A %")), [])
         self.assertEqual(self.pairs(column("x", "Column"), column("A")), [])
 
+    def test_only_a_matrix_gets_the_setting_for_subtotals(self):
+        for kind, expected in (("pivotTable", True), ("tableEx", False)):
+            visual = table(column("A"), column("A %"), kind=kind)
+            pair_columns(visual, MODEL, 64)
+            for item in visual["objects"]["columnFormatting"]:
+                self.assertEqual("styleSubtotals" in item["properties"], expected, kind)
+
     def test_a_date_measure_does_not_stop_a_companion(self):
         model = Model({
             "tables": [{"name": "Calendar"}],

@@ -1,12 +1,12 @@
 {
   "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.4.0/schema.json",
-  "name": "card6ddeddf013186999",
+  "name": "cardff6a16bad9b94fdd",
   "position": {
     "x": 24,
     "y": 356,
-    "z": 9002,
+    "z": 9009,
     "width": 1872,
-    "height": 96
+    "height": 76
   },
   "visual": {
     "visualType": "cardVisual",
@@ -43,6 +43,21 @@
               "queryRef": "Label.# Main Measure B",
               "nativeQueryRef": "# Main Measure B",
               "displayName": "Measure B"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Measure"
+                    }
+                  },
+                  "Property": "Measure C"
+                }
+              },
+              "queryRef": "Measure.Measure C",
+              "nativeQueryRef": "Measure C",
+              "displayName": "Measure C"
             }
           ]
         }
@@ -62,7 +77,14 @@
             "maxTiles": {
               "expr": {
                 "Literal": {
-                  "Value": "2L"
+                  "Value": "3L"
+                }
+              }
+            },
+            "calloutSize": {
+              "expr": {
+                "Literal": {
+                  "Value": "29D"
                 }
               }
             }
@@ -234,6 +256,13 @@
                 }
               }
             },
+            "verticalAlignment": {
+              "expr": {
+                "Literal": {
+                  "Value": "'middle'"
+                }
+              }
+            },
             "position": {
               "expr": {
                 "Literal": {
@@ -357,6 +386,62 @@
             ],
             "metadata": "Label.# Main Measure B",
             "id": "field-fe91d590ba2005f1",
+            "order": 1
+          }
+        },
+        {
+          "properties": {
+            "value": {
+              "expr": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Label"
+                    }
+                  },
+                  "Property": "# Compare Measure C PM"
+                }
+              }
+            }
+          },
+          "selector": {
+            "data": [
+              {
+                "dataViewWildcard": {
+                  "matchingOption": 0
+                }
+              }
+            ],
+            "metadata": "Measure.Measure C",
+            "id": "field-f3ae97a11fc43408",
+            "order": 0
+          }
+        },
+        {
+          "properties": {
+            "value": {
+              "expr": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Label"
+                    }
+                  },
+                  "Property": "# Compare Measure C YoY ToDate"
+                }
+              }
+            }
+          },
+          "selector": {
+            "data": [
+              {
+                "dataViewWildcard": {
+                  "matchingOption": 0
+                }
+              }
+            ],
+            "metadata": "Measure.Measure C",
+            "id": "field-002abf081a18c57a",
             "order": 1
           }
         }
@@ -528,6 +613,90 @@
             ],
             "metadata": "Label.# Main Measure B",
             "id": "field-fe91d590ba2005f1"
+          }
+        },
+        {
+          "properties": {
+            "titleContentType": {
+              "expr": {
+                "Literal": {
+                  "Value": "'custom'"
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "Measure.Measure C",
+            "id": "field-f3ae97a11fc43408"
+          }
+        },
+        {
+          "properties": {
+            "titleText": {
+              "expr": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Label"
+                    }
+                  },
+                  "Property": "# Title PM"
+                }
+              }
+            }
+          },
+          "selector": {
+            "data": [
+              {
+                "dataViewWildcard": {
+                  "matchingOption": 0
+                }
+              }
+            ],
+            "metadata": "Measure.Measure C",
+            "id": "field-f3ae97a11fc43408"
+          }
+        },
+        {
+          "properties": {
+            "titleContentType": {
+              "expr": {
+                "Literal": {
+                  "Value": "'custom'"
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "Measure.Measure C",
+            "id": "field-002abf081a18c57a"
+          }
+        },
+        {
+          "properties": {
+            "titleText": {
+              "expr": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Label"
+                    }
+                  },
+                  "Property": "# Title YoY ToDate"
+                }
+              }
+            }
+          },
+          "selector": {
+            "data": [
+              {
+                "dataViewWildcard": {
+                  "matchingOption": 0
+                }
+              }
+            ],
+            "metadata": "Measure.Measure C",
+            "id": "field-002abf081a18c57a"
           }
         },
         {
@@ -773,6 +942,92 @@
             "metadata": "Label.# Main Measure B",
             "id": "field-fe91d590ba2005f1"
           }
+        },
+        {
+          "properties": {
+            "detailValue": {
+              "expr": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Label"
+                    }
+                  },
+                  "Property": "# Change Measure C PM"
+                }
+              }
+            },
+            "detailFontColor": {
+              "solid": {
+                "color": {
+                  "expr": {
+                    "Measure": {
+                      "Expression": {
+                        "SourceRef": {
+                          "Entity": "Label"
+                        }
+                      },
+                      "Property": "# Color Measure C Diff PM"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "selector": {
+            "data": [
+              {
+                "dataViewWildcard": {
+                  "matchingOption": 0
+                }
+              }
+            ],
+            "metadata": "Measure.Measure C",
+            "id": "field-f3ae97a11fc43408"
+          }
+        },
+        {
+          "properties": {
+            "detailValue": {
+              "expr": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Label"
+                    }
+                  },
+                  "Property": "# Change Measure C YoY ToDate"
+                }
+              }
+            },
+            "detailFontColor": {
+              "solid": {
+                "color": {
+                  "expr": {
+                    "Measure": {
+                      "Expression": {
+                        "SourceRef": {
+                          "Entity": "Label"
+                        }
+                      },
+                      "Property": "# Color Measure C Diff YoY ToDate"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "selector": {
+            "data": [
+              {
+                "dataViewWildcard": {
+                  "matchingOption": 0
+                }
+              }
+            ],
+            "metadata": "Measure.Measure C",
+            "id": "field-002abf081a18c57a"
+          }
         }
       ],
       "referenceLabelValue": [
@@ -886,7 +1141,7 @@
             "altText": {
               "expr": {
                 "Literal": {
-                  "Value": "'Thẻ chỉ số: Measure A, Measure B, kèm giá trị so sánh và phần trăm thay đổi.'"
+                  "Value": "'Thẻ chỉ số: Measure A, Measure B, Measure C, kèm giá trị so sánh và phần trăm thay đổi.'"
                 }
               }
             }

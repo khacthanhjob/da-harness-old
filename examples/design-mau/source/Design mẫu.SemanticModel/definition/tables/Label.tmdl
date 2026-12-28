@@ -543,13 +543,13 @@ table Label
 
 	column Value
 		dataType: string
+		isHidden
 		lineageTag: 2d66b065-58c0-539a-ada0-65aeb22f695c
 		summarizeBy: none
 		isNameInferred
 		sourceColumn: [Value]
-		isHidden
 
 	partition Label = calculated
 		mode: import
-		source =
-				ROW("Value", "")
+		source = ROW("Value", "")
+

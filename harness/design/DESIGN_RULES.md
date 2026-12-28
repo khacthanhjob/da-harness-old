@@ -98,16 +98,25 @@ Quy tắc chung cho mọi dashboard: cách trình bày, không phải nội dung
 
   ```text
   ┌──────────────────────────────────────────────────────┐
-  │ Chỉ số A          LM:   1.2 tỷ (+0.2 tỷ | 17% ▲)     │
-  │ 1.234             LY:   1.6 tỷ (-0.2 tỷ | 13% ▼)     │
+  │ Chỉ số A      LM:   1.2 tỷ (+0.2 tỷ | 17% ▲)         │
+  │ 1.4 tỷ        LY:   1.6 tỷ (-0.2 tỷ | 13% ▼)         │
   └──────────────────────────────────────────────────────┘
   ```
 
-  - **Đủ chỗ:** mỗi ô rộng ít nhất **800 px** (đổi ở `cardSideWidth`) và đủ cao cho mọi dòng phụ: 20 px cộng 22 px mỗi dòng. Thường là card có 1–2 ô trên một hàng rộng hết trang.
+  - **Đủ chỗ:** phần dòng phụ rộng ít nhất **390 px** (đổi ở `cardRowWidth`), số chính đủ cho 10 ký tự và cho tên chỉ số. Cộng lại, mỗi ô cần khoảng **585 px**, nên một hàng rộng hết trang đặt được 3 ô. Đủ cao cho mọi dòng phụ: 20 px cộng 22 px mỗi dòng.
+  - **Không để trống giữa số chính và dòng phụ:** Power BI mặc định chia đôi ô. `build_card.py` chỉ cho số chính vừa đủ chỗ (**Callout size**, thường 25–30%), phần còn lại cho dòng phụ, và canh dòng phụ vào giữa chiều cao.
+  - **Card rộng vừa nội dung:** ô không rộng quá 1,35 lần mức cần. Ít ô thì thu hẹp card và đặt visual khác bên cạnh, không kéo card ra hết trang. Card mới tự có độ rộng này. Chiều cao 76 px là đủ cho 2 dòng phụ.
   - **Giữ nguyên nội dung:** vẫn đủ mọi dòng phụ, mỗi dòng đủ kỳ, giá trị, thay đổi kèm mũi tên và màu. Không bỏ dòng, bỏ phần nào, viết tắt hay giảm cỡ chữ để cho vừa.
   - **Không đủ chỗ thì để ở dưới.** `build_card.py --sub-position right` tự làm việc này và báo lý do.
   - Các card cùng hàng dùng cùng một cách đặt.
-  - Sau khi đổi, chụp lại trang và xem ở kỳ có số dài nhất: không có "...", số chính không bị thu nhỏ hay cắt. Script chỉ tính theo kích thước ô, không đọc số liệu. Báo cáo có dòng phụ dài hơn thì tăng `cardSideWidth`.
+  - Sau khi đổi, chụp lại trang và xem ở kỳ có số dài nhất: không có "...", số chính không bị thu nhỏ hay cắt. Script chỉ tính theo kích thước ô, không đọc số liệu. Báo cáo có dòng phụ dài hơn thì tăng `cardRowWidth`.
+- **L17.** Chart và bảng **lấp đầy khung**: phần trống không quá **25%** chiều ngang hoặc chiều cao (đổi ở `maxEmptySpace`). Lượng trống phụ thuộc dữ liệu, nên đo trên trang thật bằng `check_empty_space.py`, không đoán. Cách sửa, theo thứ tự:
+  1. **Khung vừa nội dung:** bảng ít dòng, chart ít cột thì giảm chiều cao hoặc chiều rộng của khung, chừa khoảng 24 px để bảng không hiện thanh cuộn.
+  2. **Dùng lại chỗ vừa có:** kéo visual bên dưới lên, hoặc đặt thêm visual cho bằng mép với visual cao bên cạnh. Không để khoảng trống chuyển từ trong khung ra ngoài trang.
+  3. **Bảng hẹp hơn khung:** giãn cột bằng `fit_tables.py --fill`, tối đa 1,8 lần để các số không rời xa nhau; cột bổ nghĩa giữ nguyên (L7). Vẫn thừa thì thu hẹp khung.
+  4. **Chart đường:** để trục giá trị tự chọn điểm bắt đầu, không ép về 0, để đường dùng hết chiều cao. Chart cột và thanh vẫn bắt đầu từ 0.
+
+  Không lấp chỗ trống bằng cách phóng to chữ, thêm hình trang trí hay chart không trả lời câu hỏi nào. Không thu đến mức chữ bị cắt hoặc phải cuộn. Biểu đồ tròn chỉ tính chiều cao. Chừa chỗ nếu dữ liệu sắp có thêm dòng hoặc nhóm.
 - Lề trang 24 px. Trang cao hơn màn hình thì đặt **View > Page view > Fit to width** để cuộn dọc mà chữ không bị thu nhỏ.
 - Các KPI cùng hàng có cùng kích thước. Bộ lọc nằm cùng một chỗ trên mọi trang.
 - Mỗi trang trả lời một câu hỏi chính; chart quan trọng nhất lớn nhất và nằm phía trên bên trái.
@@ -172,9 +181,9 @@ Khoảng cách **giữa** các visual luôn giữ (L6); khoảng trắng **bên 
 | Khe giữa các cột, thanh | 25% | `chartSpace`: `barGap` |
 | Lề trong của card; giữa số chính và dòng phụ | 10 và 14 px; 4 px | `compactCards` |
 
-- Card cao vừa nội dung: khoảng 96 px cộng 22 px cho mỗi dòng phụ (cỡ chữ mặc định); chỉ số con ở bên phải (L16) thì 96 px là đủ cho tối đa 3 dòng. Card cũ còn trống phía dưới thì giảm chiều cao rồi kéo các visual bên dưới lên.
+- Card cao vừa nội dung: khoảng 96 px cộng 22 px cho mỗi dòng phụ (cỡ chữ mặc định); chỉ số con ở bên phải (L16) thì 76 px cho 2 dòng, 86 px cho 3 dòng. Card cũ còn trống phía dưới thì giảm chiều cao rồi kéo các visual bên dưới lên.
 - Bỏ tên trục khi tên chart đã nói rõ, bỏ chú giải khi chỉ có một chuỗi dữ liệu. Đã gắn nhãn số cho mọi điểm thì ẩn trục giá trị.
-- Bảng ít dòng thì giảm chiều cao cho vừa số dòng, không để khung trống.
+- Phần trống do dữ liệu ít hoặc khung quá lớn: xem L17.
 - Không giảm đến mức chữ bị cắt "..." hoặc nhãn đè nhau; khi đó nới rộng visual.
 
 ## 4. Khả năng tiếp cận

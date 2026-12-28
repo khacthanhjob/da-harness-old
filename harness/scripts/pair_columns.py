@@ -29,8 +29,6 @@ from report_fonts import literal_value  # noqa: E402
 from report_refs import measure_names  # noqa: E402
 
 TABLES = {"tableEx", "pivotTable"}
-# Header and totals follow the alignment of the numbers.
-WHOLE_COLUMN = {"styleHeader": True, "styleTotal": True, "styleSubtotals": True}
 # Functions that add up a column of their own, functions that do so with an expression per row, and row counts.
 RE_COLUMN_TOTAL = re.compile(
     r"\b(?:SUM|AVERAGE|AVERAGEA|COUNT|COUNTA|COUNTBLANK|DISTINCTCOUNT|DISTINCTCOUNTNOBLANK|MEDIAN|MIN|MAX|PRODUCT)"
@@ -137,6 +135,15 @@ def literal(value: Any) -> Dict[str, Any]:
     return {"expr": {"Literal": {"Value": text}}}
 
 
+def alignment(kind: str, side: str) -> Dict[str, Any]:
+    """Settings that align a whole column: header and totals follow the numbers.
+
+    Only a matrix has subtotals. Desktop drops that setting from a table when it saves the report.
+    """
+    return {"alignment": side, "styleHeader": True, "styleTotal": True,
+            **({"styleSubtotals": True} if kind == "pivotTable" else {})}
+
+
 def set_column(objects: Dict[str, Any], kind: str, column: str, values: Dict[str, Any]) -> bool:
     items = objects.setdefault(kind, [])
     entry = next((i for i in items if i.get("selector") == {"metadata": column}), None)
@@ -186,10 +193,10 @@ def pair_columns(visual: Dict[str, Any], model: Model, width: float) -> Set[str]
     projections = {p["queryRef"]: p for p in visual.get("query", {}).get("queryState", {}).get("Values", {}).get("projections", [])}
     for main, companions in column_pairs(visual, model):
         objects = visual.setdefault("objects", {})
-        if set_column(objects, "columnFormatting", main, {"alignment": "Right", **WHOLE_COLUMN}):
+        if set_column(objects, "columnFormatting", main, alignment(visual["visualType"], "Right")):
             changed.add(main)
         for column in companions:
-            aligned = set_column(objects, "columnFormatting", column, {"alignment": "Left", **WHOLE_COLUMN})
+            aligned = set_column(objects, "columnFormatting", column, alignment(visual["visualType"], "Left"))
             colored = share_color(objects, main, projections[column])
             if set_column(objects, "columnWidth", column, {"value": width}) or aligned or colored:
                 changed.add(column)
