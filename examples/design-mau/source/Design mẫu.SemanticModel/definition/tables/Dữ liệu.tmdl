@@ -61,31 +61,27 @@ table 'Dữ liệu'
 	partition 'Dữ liệu' = calculated
 		mode: import
 		source =
-				// Dữ liệu giả, tính bằng công thức cố định nên lần nào cũng ra cùng một số.
-				VAR base =
-				    GENERATE(
-				        CALENDAR(DATE(2025, 1, 1), DATE(2026, 12, 24)),
-				        CROSSJOIN(GENERATESERIES(1, 6), SELECTCOLUMNS(GENERATESERIES(1, 3), "t", [Value]))
-				    )
+				// Dữ liệu giả, công thức cố định nên lần nào cũng ra cùng một số.
+				// 13 tháng vừa đủ cho tháng trước và cùng kỳ: 389 ngày x 4 nhóm x 3 loại = 4.668 dòng.
+				VAR first_day = DATE(2025, 12, 1)
 				VAR amounts =
 				    ADDCOLUMNS(
-				        base,
-				        "a",
-				            VAR i = DATEDIFF(DATE(2025, 1, 1), [Date], DAY)
-				            RETURN
-				                INT(9000000000 / ([Value] + 1) / ([t] + 1)
-				                    * (1 + 0.3 * SIN([Value] * [t]))
-				                    * (1 + 0.25 * SIN(i / 9 + [Value]) + 0.1 * SIN(i * 2.4 + [t]))
-				                    * (1 + i * 0.0004 * ([Value] - 2.5)))
+				        CROSSJOIN(
+				            CALENDAR(first_day, DATE(2026, 12, 24)),
+				            SELECTCOLUMNS(GENERATESERIES(1, 4), "n", [Value]),
+				            SELECTCOLUMNS(GENERATESERIES(1, 3), "t", [Value])
+				        ),
+				        "plan", 1000000000 * (6 - [n]) / ([t] + 0.2 * [n]),
+				        "wave", 1 + 0.2 * SIN(INT([Date]) + [n]) + INT([Date] - first_day) * 0.0004 * ([n] - 2)
 				    )
 				RETURN
 				    SELECTCOLUMNS(
 				        amounts,
 				        "Ngày", [Date],
-				        "Nhóm", "Nhóm " & UNICHAR(64 + [Value]),
+				        "Nhóm", "Nhóm " & UNICHAR(64 + [n]),
 				        "Loại", "Loại " & [t],
-				        "Giá trị", [a],
-				        "Kế hoạch", INT(9400000000 / ([Value] + 1) / ([t] + 1)),
-				        "Số lượng", INT([a] / 250000 / (1 + 0.1 * [Value])),
-				        "Số đạt", INT([a] / 250000 / (1 + 0.1 * [Value]) * (0.5 + 0.05 * [Value] + 0.03 * [t]))
+				        "Giá trị", INT([plan] * [wave]),
+				        "Kế hoạch", INT([plan]),
+				        "Số lượng", INT([plan] * [wave] / (250000 + 25000 * [n])),
+				        "Số đạt", INT([plan] * [wave] / (250000 + 25000 * [n]) * (0.5 + 0.05 * [n] + 0.03 * [t]))
 				    )
