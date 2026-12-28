@@ -56,6 +56,8 @@ DEFAULTS: Dict[str, Any] = {
     # KPI cards: periods to compare with, and colors of the change label.
     "cardPeriods": [],
     "cardColors": {"good": "#1E7B34", "bad": "#C62828", "neutral": "#605E5C"},
+    # Least width of a card tile, in px, to put the sub-measures to the right of the main number. See card_layout.py.
+    "cardSideWidth": 800,
     # Measures where an increase is bad.
     "lowerIsBetter": [],
     # Page header in two rows, in px. See header_rows.py.

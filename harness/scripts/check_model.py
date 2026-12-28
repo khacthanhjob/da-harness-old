@@ -14,6 +14,7 @@ import re
 import sys
 import zipfile
 from collections import defaultdict
+from dataclasses import replace
 from datetime import date
 from itertools import combinations
 from pathlib import Path
@@ -22,7 +23,7 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from build_measure_graph import parse_dax_references  # noqa: E402
 from read_pbix import load_model  # noqa: E402
-from report_refs import ReportRefs, load_refs  # noqa: E402
+from report_refs import CardRow, ReportRefs, load_refs  # noqa: E402
 
 ERROR, WARN = "LỖI", "NHẮC"
 SHOWN = 8
@@ -92,6 +93,28 @@ def unused_measures(model: Dict[str, Any], report: ReportRefs) -> List[str]:
     return sorted(set(by_measure) - reached)
 
 
+def with_real_mains(model: Dict[str, Any], rows: List[CardRow]) -> List[CardRow]:
+    """Rows with the measure they are calculated from, where the card shows a copy of it in another format."""
+    by_measure, _ = dependencies(model)
+    codes = {m["name"]: clean(m.get("expression", "")) for m in model["measures"]}
+
+    def reach(name: str) -> Set[str]:
+        found, pending = set(), [name]
+        while pending:
+            for item in by_measure.get(pending.pop(), set()) - found:
+                found.add(item)
+                pending.append(item)
+        return found
+
+    result = []
+    for row in rows:
+        main, used = row.main, reach(row.value) | reach(row.label)
+        while main not in used and re.fullmatch(r"\s*\[[^\]]+\]\s*", codes.get(main, "")) and len(by_measure[main]) == 1:
+            main = next(iter(by_measure[main]))
+        result.append(replace(row, main=main) if main in used else row)
+    return result
+
+
 def check_card_rows(model: Dict[str, Any], report: ReportRefs) -> List[Finding]:
     """Labels and colors that do not compare the two numbers on their row. See design/MEASURE_RULES.md."""
     by_measure, _ = dependencies(model)
@@ -125,8 +148,9 @@ def check_card_rows(model: Dict[str, Any], report: ReportRefs) -> List[Finding]:
     percents: Dict[str, None] = {}
     foreign: Dict[str, None] = {}
     circular: Dict[str, None] = {}
-    mains = {row.main for row in report.card_rows}
-    for row in report.card_rows:
+    rows = with_real_mains(model, report.card_rows)
+    mains = {row.main for row in rows}
+    for row in rows:
         if not {row.main, row.value, row.label, *row.colors} <= set(by_measure):
             continue  # reported as M1
         value = row.value

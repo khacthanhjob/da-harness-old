@@ -54,7 +54,7 @@ Found from the current folder upwards. Every setting is optional; command-line f
 | `headerGap` | `32` | Distance from the title and filters to the first chart or card, in px (rule L8) |
 | `companionColumnWidth` | `64` | Width in px of a table column that adds meaning to the measure before it (rule L7) |
 | `updateLine` | left, no lines | "Data updated" line of each page (rule D1) |
-| `cardPeriods`, `cardColors`, `lowerIsBetter` | `[]`, green/red/gray, `[]` | See [KPI Cards](#kpi-cards) |
+| `cardPeriods`, `cardColors`, `lowerIsBetter`, `cardSideWidth` | `[]`, green/red/gray, `[]`, `800` | See [KPI Cards](#kpi-cards) |
 | `header`, `fontSizes`, `fontFamily`, `titleFontFamily`, `chartSpace`, `compactCards` | See `scripts/project_config.py` | See [Header, Font Sizes and Visual Sizes](#header-font-sizes-and-visual-sizes) |
 | `yoyMode` | `"standard"` | `standard` or `maxdate` |
 | `measureTemplates` | `null` | Own copy of `config/measure_templates.json`, for other naming or DAX |
@@ -149,12 +149,13 @@ python harness\scripts\build_measure_graph.py --model-json output\semantic_model
 | --- | --- | --- |
 | Calculation | `period`, `diff`, `diff_pct` | Last year's value, difference, difference % |
 | Display | `title` | `Cùng kỳ đến 11/10/2024:` (one per period, shared by all cards): left side of a row |
+| Display | `main` | `1.4 tỷ`, the main number with the same kind of units as its rows (one per main measure; a percentage is shown as it is) |
 | Display | `compare` | `1.2 tỷ`, the compared value: right side of a row |
 | Display | `change` | `(+0.2 tỷ \| 17.0% ▲)`, difference and rate: right behind the compared value |
 | Display | `label` | `17% ▲`, or `–` when there is nothing to compare with. Text, not used on cards: ask for it with `--layers label` |
 | Display | `color` | Good, bad or neutral color, always from the same difference as the label |
 
-How the measures are organized, named and calculated: [`design/MEASURE_RULES.md`](design/MEASURE_RULES.md). `compare` and `change` return **numbers**. Units, sign, rate and arrow come from a dynamic format string (compatibility level 1601 or later), so decimal separators follow the language of the reader. For a measure that is itself a percentage (its format string contains `%`), the difference is in percentage points, e.g. `(+2.5 điểm % | 12.5% ▲)`.
+How the measures are organized, named and calculated: [`design/MEASURE_RULES.md`](design/MEASURE_RULES.md). `main`, `compare` and `change` return **numbers**. Units, sign, rate and arrow come from a dynamic format string (compatibility level 1601 or later), so decimal separators follow the language of the reader. For a measure that is itself a percentage (its format string contains `%`), the difference is in percentage points, e.g. `(+2.5 điểm % | 12.5% ▲)`.
 
 Create the measures in the open report, then save with Ctrl+S (without `--apply` nothing is written):
 
@@ -170,7 +171,9 @@ python harness\scripts\build_card.py --origin "Measure A=Label A" --origin "Meas
 
 `output\semantic_model.json` is refreshed at the start of every run against Power BI Desktop, so run `extract_model.py` after `--apply`. Set the place with `--x --y --width --height`. Running again for the same measures updates the card and keeps its place.
 
-Settings in `harness.json`: `cardPeriods` (periods on the card), `cardColors` (`good`, `bad`, `neutral`), and `lowerIsBetter` (measures where an increase is bad).
+Sub-measures stand below the main number. `--sub-position right` puts them to its right, which makes the card lower. They must stay complete (rule L16): if a tile is narrower than `cardSideWidth` (800 px) or too low for all rows, the script keeps them below and says why. `--sub-position below` moves them back. Changing the position also sets the height, unless you give `--height`; move the visuals below the card afterwards if needed.
+
+Settings in `harness.json`: `cardPeriods` (periods on the card), `cardColors` (`good`, `bad`, `neutral`), `lowerIsBetter` (measures where an increase is bad), and `cardSideWidth` (least tile width in px for sub-measures on the right).
 
 ---
 
@@ -229,7 +232,7 @@ python harness\scripts\fit_tables.py "source\<report>.Report"          # preview
 python harness\scripts\fit_tables.py "source\<report>.Report" --apply
 ```
 
-`pair_columns.py` handles tables and matrices (rule L7). A percentage calculated only from the measure right before it, such as its share of the total or its change, becomes narrow and left-aligned next to that measure, and shares its background color scale. It reads `output/semantic_model.json`, so run `extract_model.py` first.
+`pair_columns.py` handles tables and matrices (rule L7). A percentage calculated only from the measure right before it, such as its share of the total or its change (a measure that returns a date may help to choose the period), becomes narrow and left-aligned next to that measure, and shares its background color scale. It reads `output/semantic_model.json`, so run `extract_model.py` first.
 
 ```powershell
 python harness\scripts\pair_columns.py "source\<report>.Report"          # list the columns
