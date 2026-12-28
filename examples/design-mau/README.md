@@ -1,0 +1,25 @@
+# Design mẫu
+
+File Power BI lưu design mẫu của harness, và là nơi thử mọi thay đổi của harness trước khi dùng cho báo cáo thật. Dữ liệu là giả, tính bằng công thức cố định nên lần nào cũng ra cùng một số; tên bảng và measure trung tính (`Measure A`, `Nhóm A`).
+
+Mở `source/Design mẫu.pbip`. Lần mở đầu tiên Power BI tự tính dữ liệu; nếu hiện **Refresh now** thì bấm.
+
+| Trang | Mẫu của |
+| --- | --- |
+| Tổng quan | Một trang đầy đủ: đầu trang, bộ lọc, hàng card, xu hướng, xếp hạng, bảng |
+| Biểu đồ | Cột kèm đường kế hoạch, cột nhóm, vành khuyên, thanh 100%, phân tán |
+| Card | Chỉ số con ở dưới và ở bên phải (L16); hàng cuối là trường hợp không đủ chỗ nên giữ ở dưới |
+| Bảng | Bảng có cột bổ nghĩa (L7), ma trận hai cấp |
+| Thử nghiệm | Để trống. Thử ở đây, xong thì xoá |
+
+## Khi sửa harness
+
+Chạy từ thư mục này để script đọc đúng `harness.json`:
+
+1. Áp dụng thay đổi vào `source/Design mẫu.Report` bằng script của harness. Cái mới thì dựng trên trang **Thử nghiệm** trước.
+2. `python ..\..\harness\scripts\desktop_bridge.py reload "source\Design mẫu.Report" --discard-unsaved`. Riêng file mẫu này được phép bỏ thay đổi chưa lưu; ai sửa tay trong Power BI thì nhấn Ctrl+S trước. Đổi model thì thêm `--model`.
+3. `python ..\..\harness\scripts\desktop_bridge.py screenshot "source\Design mẫu.Report" .work\shots`, xem tận mắt cả năm trang.
+4. `python ..\..\harness\scripts\check_report_design.py "source\Design mẫu.Report"` và `check_card_values.py` phải không còn lỗi.
+5. Quy tắc mới có hình thức mới thì thêm mẫu vào trang phù hợp, rồi dọn trang Thử nghiệm.
+
+`.work/semantic_model.json` không nằm trong git. Tạo lại khi file đang mở: `python ..\..\harness\scripts\extract_model.py --output .work\semantic_model.json`.

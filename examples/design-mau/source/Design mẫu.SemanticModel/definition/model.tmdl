@@ -1,0 +1,17 @@
+model Model
+	culture: vi-VN
+	defaultPowerBIDataSourceVersion: powerBI_V3
+	sourceQueryCulture: vi-VN
+	dataAccessOptions
+		legacyRedirects
+		returnErrorValuesAsNull
+
+annotation __PBI_TimeIntelligenceEnabled = 0
+
+ref table Date
+ref table 'Nhóm'
+ref table 'Loại'
+ref table 'Dữ liệu'
+ref table Measure
+ref table Label
+
