@@ -1,0 +1,271 @@
+table Measure
+	lineageTag: 9798e1d8-080d-5af3-ac3a-118d0912c0bd
+
+	measure 'Measure A' = SUM('Dữ liệu'[Giá trị])
+		formatString: #,0
+		lineageTag: cc5e6fdf-7edb-5b04-951a-9c8119a6b3d2
+
+	measure 'Measure B' = SUM('Dữ liệu'[Số lượng])
+		formatString: #,0
+		lineageTag: a99a580a-74ad-5667-b013-cbc25f91faff
+
+	measure 'Measure C' = DIVIDE(SUM('Dữ liệu'[Số đạt]), [Measure B])
+		formatString: 0.0%
+		lineageTag: dfb9986e-99a5-5613-bf0b-fcc7dbc88cb7
+
+	measure 'Measure D' = DIVIDE([Measure A], [Measure B])
+		formatString: #,0
+		lineageTag: 5d788130-3a42-59c8-ab3b-b83458702eac
+
+	measure 'Measure A Kế hoạch' = SUM('Dữ liệu'[Kế hoạch])
+		formatString: #,0
+		lineageTag: 9978e2bf-9a31-501b-b67f-ee1d97072841
+
+	measure 'Measure A Tỷ trọng' = DIVIDE([Measure A], CALCULATE([Measure A], ALLSELECTED('Nhóm')))
+		formatString: 0.0%
+		lineageTag: 4a1fec1e-4a37-5b34-a29d-1e24965ccdff
+
+	measure 'Measure A PM' = CALCULATE([Measure A], PREVIOUSMONTH('Date'[Ngày]))
+		formatString: #,0
+		displayFolder: PM
+		lineageTag: cd98f4d7-f49c-5fd2-b86e-001161efe9a3
+
+	measure 'Measure A YoY ToDate' =
+			VAR last_date = CALCULATE([# MaxDate], REMOVEFILTERS())
+			RETURN
+			IF(
+			    NOT ISBLANK(last_date),
+			    CALCULATE(
+			        [Measure A],
+			        FILTER(
+			            SAMEPERIODLASTYEAR('Date'[Ngày]),
+			            'Date'[Ngày] <= EDATE(last_date, -12)
+			        )
+			    )
+			)
+		formatString: #,0
+		displayFolder: YoY ToDate
+		lineageTag: a19986e8-67a8-5915-87fb-aa15bbd504db
+
+	measure 'Measure B PM' = CALCULATE([Measure B], PREVIOUSMONTH('Date'[Ngày]))
+		formatString: #,0
+		displayFolder: PM
+		lineageTag: 7e757d52-a82f-57cd-817a-5bc1b5604712
+
+	measure 'Measure B YoY ToDate' =
+			VAR last_date = CALCULATE([# MaxDate], REMOVEFILTERS())
+			RETURN
+			IF(
+			    NOT ISBLANK(last_date),
+			    CALCULATE(
+			        [Measure B],
+			        FILTER(
+			            SAMEPERIODLASTYEAR('Date'[Ngày]),
+			            'Date'[Ngày] <= EDATE(last_date, -12)
+			        )
+			    )
+			)
+		formatString: #,0
+		displayFolder: YoY ToDate
+		lineageTag: 0cb029b1-96a5-5109-9271-b31ca3d8383a
+
+	measure 'Measure C PM' = CALCULATE([Measure C], PREVIOUSMONTH('Date'[Ngày]))
+		formatString: 0.0%
+		displayFolder: PM
+		lineageTag: 5989c66b-7746-5e8f-b3cc-282bf7a0ffe7
+
+	measure 'Measure C YoY ToDate' =
+			VAR last_date = CALCULATE([# MaxDate], REMOVEFILTERS())
+			RETURN
+			IF(
+			    NOT ISBLANK(last_date),
+			    CALCULATE(
+			        [Measure C],
+			        FILTER(
+			            SAMEPERIODLASTYEAR('Date'[Ngày]),
+			            'Date'[Ngày] <= EDATE(last_date, -12)
+			        )
+			    )
+			)
+		formatString: 0.0%
+		displayFolder: YoY ToDate
+		lineageTag: 88069133-73d9-5a87-b1ff-118cdc71d7e8
+
+	measure 'Measure D PM' = CALCULATE([Measure D], PREVIOUSMONTH('Date'[Ngày]))
+		formatString: #,0
+		displayFolder: PM
+		lineageTag: cd3fcdf0-0440-566e-9953-ba2f5a381118
+
+	measure 'Measure D YoY ToDate' =
+			VAR last_date = CALCULATE([# MaxDate], REMOVEFILTERS())
+			RETURN
+			IF(
+			    NOT ISBLANK(last_date),
+			    CALCULATE(
+			        [Measure D],
+			        FILTER(
+			            SAMEPERIODLASTYEAR('Date'[Ngày]),
+			            'Date'[Ngày] <= EDATE(last_date, -12)
+			        )
+			    )
+			)
+		formatString: #,0
+		displayFolder: YoY ToDate
+		lineageTag: 81335b3d-83e3-541a-836a-557fefea3bd7
+
+	measure 'Measure A Diff PM' =
+			VAR this_value = [Measure A]
+			VAR vs_value   = [Measure A PM]
+			RETURN
+			IF(ISBLANK(vs_value), BLANK(), IF(ISBLANK(this_value), 0, this_value - vs_value))
+		formatString: #,0
+		displayFolder: DiffPM
+		lineageTag: 63ff1fbe-2409-5b4b-88e2-317487986156
+
+	measure 'Measure A Diff YoY ToDate' =
+			VAR this_value = [Measure A]
+			VAR vs_value   = [Measure A YoY ToDate]
+			RETURN
+			IF(ISBLANK(vs_value), BLANK(), IF(ISBLANK(this_value), 0, this_value - vs_value))
+		formatString: #,0
+		displayFolder: DiffYoY ToDate
+		lineageTag: 8788e124-dde8-55eb-8a67-e31b09aa036b
+
+	measure 'Measure B Diff PM' =
+			VAR this_value = [Measure B]
+			VAR vs_value   = [Measure B PM]
+			RETURN
+			IF(ISBLANK(vs_value), BLANK(), IF(ISBLANK(this_value), 0, this_value - vs_value))
+		formatString: #,0
+		displayFolder: DiffPM
+		lineageTag: 539b58e8-adcb-5a02-b6dd-f46c71bb412f
+
+	measure 'Measure B Diff YoY ToDate' =
+			VAR this_value = [Measure B]
+			VAR vs_value   = [Measure B YoY ToDate]
+			RETURN
+			IF(ISBLANK(vs_value), BLANK(), IF(ISBLANK(this_value), 0, this_value - vs_value))
+		formatString: #,0
+		displayFolder: DiffYoY ToDate
+		lineageTag: 3953758e-16a6-583d-9ef1-9a58ac73c50c
+
+	measure 'Measure C Diff PM' =
+			VAR this_value = [Measure C]
+			VAR vs_value   = [Measure C PM]
+			RETURN
+			IF(ISBLANK(vs_value), BLANK(), IF(ISBLANK(this_value), 0, this_value - vs_value))
+		formatString: 0.0%
+		displayFolder: DiffPM
+		lineageTag: 7645e54d-641c-5464-b4c0-e65a75e82eef
+
+	measure 'Measure C Diff YoY ToDate' =
+			VAR this_value = [Measure C]
+			VAR vs_value   = [Measure C YoY ToDate]
+			RETURN
+			IF(ISBLANK(vs_value), BLANK(), IF(ISBLANK(this_value), 0, this_value - vs_value))
+		formatString: 0.0%
+		displayFolder: DiffYoY ToDate
+		lineageTag: fdc72bf5-32fc-500a-b0ae-d373992c51ea
+
+	measure 'Measure D Diff PM' =
+			VAR this_value = [Measure D]
+			VAR vs_value   = [Measure D PM]
+			RETURN
+			IF(ISBLANK(vs_value), BLANK(), IF(ISBLANK(this_value), 0, this_value - vs_value))
+		formatString: #,0
+		displayFolder: DiffPM
+		lineageTag: cf5fcd6d-bd2b-536e-a5f9-a4bd57386264
+
+	measure 'Measure D Diff YoY ToDate' =
+			VAR this_value = [Measure D]
+			VAR vs_value   = [Measure D YoY ToDate]
+			RETURN
+			IF(ISBLANK(vs_value), BLANK(), IF(ISBLANK(this_value), 0, this_value - vs_value))
+		formatString: #,0
+		displayFolder: DiffYoY ToDate
+		lineageTag: 0845f557-9468-56e7-8adc-57e1ca647fe9
+
+	measure 'Measure A Diff % PM' =
+			VAR this_value = [Measure A]
+			VAR vs_value   = [Measure A PM]
+			RETURN
+			DIVIDE(this_value - vs_value, ABS(vs_value))
+		formatString: 0.00%
+		displayFolder: Diff % PM
+		lineageTag: 86f9e3b5-fafa-5321-9b36-6cc8ba8d9158
+
+	measure 'Measure A Diff % YoY ToDate' =
+			VAR this_value = [Measure A]
+			VAR vs_value   = [Measure A YoY ToDate]
+			RETURN
+			DIVIDE(this_value - vs_value, ABS(vs_value))
+		formatString: 0.00%
+		displayFolder: Diff % YoY ToDate
+		lineageTag: 4423e030-e401-5c99-a0dc-fcc5304957a7
+
+	measure 'Measure B Diff % PM' =
+			VAR this_value = [Measure B]
+			VAR vs_value   = [Measure B PM]
+			RETURN
+			DIVIDE(this_value - vs_value, ABS(vs_value))
+		formatString: 0.00%
+		displayFolder: Diff % PM
+		lineageTag: 0e53e4e7-8ed0-50ff-a3a9-b63cdb5895db
+
+	measure 'Measure B Diff % YoY ToDate' =
+			VAR this_value = [Measure B]
+			VAR vs_value   = [Measure B YoY ToDate]
+			RETURN
+			DIVIDE(this_value - vs_value, ABS(vs_value))
+		formatString: 0.00%
+		displayFolder: Diff % YoY ToDate
+		lineageTag: 820e1261-4e58-5d66-b36f-e1057b7f820b
+
+	measure 'Measure C Diff % PM' =
+			VAR this_value = [Measure C]
+			VAR vs_value   = [Measure C PM]
+			RETURN
+			DIVIDE(this_value - vs_value, ABS(vs_value))
+		formatString: 0.00%
+		displayFolder: Diff % PM
+		lineageTag: 48903918-0cd6-5e69-b0cb-34ecb62550b9
+
+	measure 'Measure C Diff % YoY ToDate' =
+			VAR this_value = [Measure C]
+			VAR vs_value   = [Measure C YoY ToDate]
+			RETURN
+			DIVIDE(this_value - vs_value, ABS(vs_value))
+		formatString: 0.00%
+		displayFolder: Diff % YoY ToDate
+		lineageTag: 92597c8c-f3f3-50ac-a0fd-94fe0950261e
+
+	measure 'Measure D Diff % PM' =
+			VAR this_value = [Measure D]
+			VAR vs_value   = [Measure D PM]
+			RETURN
+			DIVIDE(this_value - vs_value, ABS(vs_value))
+		formatString: 0.00%
+		displayFolder: Diff % PM
+		lineageTag: 63caf4d9-b9e1-57d6-88d2-07b2142be22a
+
+	measure 'Measure D Diff % YoY ToDate' =
+			VAR this_value = [Measure D]
+			VAR vs_value   = [Measure D YoY ToDate]
+			RETURN
+			DIVIDE(this_value - vs_value, ABS(vs_value))
+		formatString: 0.00%
+		displayFolder: Diff % YoY ToDate
+		lineageTag: b3708112-eb71-5999-b6d4-010bd07a2890
+
+	column Value
+		dataType: string
+		isHidden
+		lineageTag: 17604a1a-0cd4-5c0e-9732-d0377c5719e9
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Value]
+
+	partition Measure = calculated
+		mode: import
+		source = ROW("Value", "")
+

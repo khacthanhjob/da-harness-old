@@ -4,11 +4,15 @@ Talks to the Desktop Bridge of Power BI Desktop directly: Windows only, nothing 
 Scripts that write a report call `apply_changes()` themselves.
 
 Usage: python harness/scripts/desktop_bridge.py status
+       python harness/scripts/desktop_bridge.py open <Name.pbip | Name.Report>
        python harness/scripts/desktop_bridge.py reload <Name.Report | Name.pbip> [--model] [--discard-unsaved]
        python harness/scripts/desktop_bridge.py refresh <Name.Report | Name.pbip>
        python harness/scripts/desktop_bridge.py watch <Name.Report | Name.pbip> [--discard-unsaved]
        python harness/scripts/desktop_bridge.py screenshot <Name.Report | Name.pbip> <output folder> [--page <page>]
 
+No command takes the screen: Desktop stays behind the other windows, and the mouse and the focus stay where they are.
+
+open:   open the report behind the other windows and wait until it is ready.
 reload: apply what is on disk now. --model also reloads the semantic model.
         Does not refresh data, unless the setting `autoRefresh` is on.
 refresh: only when new data or new calculated values are needed. Presses "Refresh now" if Desktop shows it, and wait until it is done. The result is not saved: press Ctrl+S.
@@ -31,6 +35,7 @@ from pathlib import Path
 from typing import Any, BinaryIO, Callable, Dict, List, Optional, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from background_window import Guard, Windows, start  # noqa: E402
 from project_config import DEFAULTS, ConfigError, load_config  # noqa: E402
 
 PIPE_DIR = "\\\\.\\pipe\\"
@@ -40,6 +45,8 @@ TIMEOUT_S = 60
 INTERVAL_S = 1
 BAR_WAIT_S = 10  # the "Refresh now" bar shows up a moment after a reload
 REFRESH_TIMEOUT_S = 900
+OPEN_TIMEOUT_S = 300
+SETTLE_S = 10  # Desktop can still come to the front a moment after the report is ready
 NO_REFRESH = ("Không refresh dữ liệu. Chỉ chạy lệnh refresh khi cần dữ liệu mới, "
               "hoặc vừa đổi cột tính toán, bảng tính toán hay truy vấn nguồn.")
 
@@ -202,6 +209,38 @@ def connect(report: Path) -> Desktop:
     if len(pids) > 1:
         raise BridgeError("báo cáo này đang mở ở nhiều cửa sổ Power BI Desktop; hãy đóng bớt")
     return Desktop(pids[0])
+
+
+def open_report(report: Path) -> str:
+    """Open a report without taking the screen. Returns what to tell."""
+    if find_desktops(report):
+        return "Báo cáo đã mở sẵn trong Power BI Desktop."
+    names = [p for p in report.parent.glob("*.pbip") if opened_report(str(p)) and
+             os.path.normcase(opened_report(str(p)).resolve()) == os.path.normcase(report.resolve())]
+    if not names:
+        raise BridgeError(f"không tìm thấy file .pbip của {report.name}")
+    guard = Guard(Windows())
+    start(names[0])
+    begin, ready, looked = time.monotonic(), None, 0.0
+    checking: Optional[threading.Thread] = None
+    found: List[int] = []
+    while time.monotonic() - begin < OPEN_TIMEOUT_S:
+        now = time.monotonic()
+        if ready and now - ready > SETTLE_S:
+            return "Đã mở báo cáo, nằm phía sau các cửa sổ khác."
+        if now - looked > (0.3 if not guard.started else 2):
+            looked = now
+            if not guard.started:
+                guard.look_for_programs()
+            elif found:
+                ready = ready or now
+            elif checking is None or not checking.is_alive():
+                # Aside, because Desktop answers slowly while it starts and the guard may not wait.
+                checking = threading.Thread(target=lambda: found.extend(find_desktops(report)), daemon=True)
+                checking.start()
+        guard.tick()
+        time.sleep(0.02)
+    raise BridgeError(f"sau {OPEN_TIMEOUT_S} giây báo cáo vẫn chưa mở xong; hãy xem Power BI Desktop có hỏi gì không")
 
 
 # --- "Refresh now" -----------------------------------------------------------
@@ -438,7 +477,7 @@ def take_screenshots(report: Path, output: Path, only: Optional[str]) -> None:
             try:
                 path.write_bytes(desktop.screenshot(page["name"]))
             except ConnectionLost as error:
-                raise ConnectionLost(f"{error}. Cửa sổ thu nhỏ thì không chụp được, hãy mở nó lên") from error
+                raise ConnectionLost(f"{error}. Cửa sổ thu nhỏ thì không chụp được; hãy nhờ người dùng mở nó lên, không cần để ở trên cùng") from error
             print(f"Đã chụp {path}")
 
 
@@ -463,13 +502,13 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("status")
-    for name in ("reload", "refresh", "watch", "screenshot"):
+    for name in ("open", "reload", "refresh", "watch", "screenshot"):
         command = commands.add_parser(name)
         command.add_argument("report", type=Path)
         if name == "screenshot":
             command.add_argument("output", type=Path)
             command.add_argument("--page")
-        elif name != "refresh":
+        elif name not in ("open", "refresh"):
             command.add_argument("--discard-unsaved", action="store_true")
         if name == "reload":
             command.add_argument("--model", action="store_true")
@@ -484,6 +523,9 @@ def main() -> int:
     try:
         config = load_config()
         button = config["refreshButton"] if config["autoRefresh"] else ""
+        if args.command == "open":
+            print(open_report(report))
+            return 0
         if args.command == "refresh":
             with connect(report) as desktop:
                 pid = desktop.pid

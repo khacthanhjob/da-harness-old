@@ -13,9 +13,10 @@ from collections import Counter
 from dataclasses import dataclass, field
 from itertools import combinations
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from card_layout import RIGHT, Tile, side_problem, side_waste, sub_position, tile_of  # noqa: E402
 from fit_tables import measure_table  # noqa: E402
 from header_rows import KINDS, SELECT_ALL, date_table, filter_inset, filter_kind, rows_of, shows_all  # noqa: E402
 from header_gap import header_and_body  # noqa: E402
@@ -63,6 +64,7 @@ class Visual:
     corners: Dict[Tuple[str, str, str], Any] = field(default_factory=dict)
     filter_objects: Dict[str, Any] = field(default_factory=dict)  # `objects` of a filter
     table_problem: str = ""  # fit_tables.Fit.problem
+    side_tile: Optional[Tile] = None  # of a card with its sub-measures on the right
 
     @property
     def is_chart(self) -> bool:
@@ -123,6 +125,17 @@ def wrong_corners(visual: Visual, radius: Dict[str, Optional[float]]) -> bool:
                if (where, name, prop) in visual.corners)
 
 
+def read_side_tile(
+    kind: str, objects: Dict[str, Any], mains: List[str], width: float, height: float, themes: List[Dict[str, Any]],
+    labels: Iterable[str] = (),
+) -> Optional[Tile]:
+    if kind != "cardVisual":
+        return None
+    tile = tile_of(objects, mains, width, height, labels)
+    position = sub_position(objects) or theme_value(themes, kind, "referenceLabelLayout", "position")
+    return tile if tile.rows and position == RIGHT else None
+
+
 def load_pbix(path: Path) -> Tuple[str, List[Page]]:
     with zipfile.ZipFile(path) as archive:
         if "Report/Layout" not in archive.namelist():
@@ -153,6 +166,10 @@ def load_pbix(path: Path) -> Tuple[str, List[Page]]:
                 filter_kind(visual["visualType"], visual.get("objects", {}), "") if visual["visualType"] in FILTER_TYPES else "",
                 read_corners(visual["visualType"], visual.get("objects", {}), visual.get("vcObjects", {}), themes),
                 visual.get("objects", {}) if visual["visualType"] in FILTER_TYPES else {},
+                side_tile=read_side_tile(
+                    visual["visualType"], visual.get("objects", {}),
+                    [p.get("queryRef", "") for p in visual.get("projections", {}).get("Data", [])],
+                    container["width"], container["height"], themes),
             ))
         pages.append(page)
     return theme.get("customTheme", {}).get("name", ""), pages
@@ -197,6 +214,13 @@ def load_pbir(folder: Path) -> Tuple[str, List[Page]]:
                     visual["visualType"], visual.get("objects", {}), visual.get("visualContainerObjects", {}), themes),
                 visual.get("objects", {}) if visual["visualType"] in FILTER_TYPES else {},
                 measure_table(visual, pos["width"]).problem if visual["visualType"] in TABLES else "",
+                read_side_tile(
+                    visual["visualType"], visual.get("objects", {}),
+                    [p.get("queryRef", "") for p in
+                     visual.get("query", {}).get("queryState", {}).get("Data", {}).get("projections", [])],
+                    pos["width"], pos["height"], themes,
+                    [p.get("displayName") or p.get("nativeQueryRef", "") for p in
+                     visual.get("query", {}).get("queryState", {}).get("Data", {}).get("projections", [])]),
             ))
         pages.append(page)
     return theme.get("customTheme", {}).get("name", ""), pages
@@ -276,6 +300,18 @@ def check_page(page: Page, config: Optional[ProjectConfig] = None) -> List[Tuple
                                        "nên chuyển trường đó sang hàng"))
         elif v.table_problem:
             found.append((ERROR, "L14", f"{v.label}: các cột rộng hơn khung nên phải cuộn ngang"))
+
+    for v in page.visuals:
+        if not v.side_tile or v.hidden:
+            continue
+        problem = side_problem(v.side_tile, config["cardRowWidth"])
+        waste = "" if problem else side_waste(v.side_tile, config["cardRowWidth"])
+        if waste:
+            found.append((WARN, "L16", f"{v.label}: thừa khoảng trống, {waste}; "
+                                       "thu hẹp card, thêm ô hoặc chạy lại build_card.py"))
+        if problem:
+            found.append((ERROR, "L16", f"{v.label}: chỉ số con ở bên phải sẽ bị cắt, {problem}; "
+                                        "đặt lại ở dưới hoặc nới ô"))
 
     placed_charts = [v for v in placed if v.is_chart]
     for a, b in combinations(placed_charts, 2):

@@ -22,7 +22,7 @@ from typing import Any, Callable, Dict, List, NamedTuple, Optional, Set, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from build_measure_graph import detect_date_table  # noqa: E402
-from check_model import ERROR, WARN, Finding, check_card_rows, print_finding  # noqa: E402
+from check_model import ERROR, WARN, Finding, check_card_rows, print_finding, with_real_mains  # noqa: E402
 from extract_model import connect_to_model, extract_full_model  # noqa: E402
 from pbi_mcp_client import PowerBIMCPClient  # noqa: E402
 from project_config import ConfigError, ProjectConfig, load_config  # noqa: E402
@@ -231,6 +231,7 @@ def check_cards(
     """Number of rows checked, and the conflicts in them."""
     names = {m["name"] for m in model["measures"]}
     rows = [r for r in refs.card_rows if not page or r.place.casefold() == page.casefold()]
+    rows = with_real_mains(model, rows)
     refs = ReportRefs(card_rows=rows)
     usable = [r for r in rows if {r.main, r.value, r.label, *r.colors} <= names]
     findings = check_card_rows(model, refs)

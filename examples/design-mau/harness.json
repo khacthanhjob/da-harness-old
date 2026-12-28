@@ -1,0 +1,66 @@
+{
+  "reportName": "Design mẫu",
+  "language": "vi",
+  "outputDir": ".work",
+  "theme": "design/thanh-theme.json",
+  "measureTable": "Measure",
+  "labelTable": "Label",
+  "dateColumn": "'Date'[Ngày]",
+  "maxDateMeasure": "# MaxDate",
+  "periods": [
+    "PM",
+    "YoY ToDate"
+  ],
+  "cardPeriods": [
+    "PM",
+    "YoY ToDate"
+  ],
+  "cardColors": {
+    "good": "#2BA84A",
+    "bad": "#D62828",
+    "neutral": "#605E5C"
+  },
+  "lowerIsBetter": [
+    "Measure D"
+  ],
+  "header": {
+    "updateMeasures": [
+      "Label.# Data Updated"
+    ],
+    "filters": [
+      {
+        "field": "Loại.Loại",
+        "label": "Loại"
+      },
+      {
+        "field": "Nhóm.Nhóm",
+        "label": "Nhóm"
+      },
+      {
+        "field": "Date.Ngày",
+        "label": "Khoảng ngày"
+      }
+    ]
+  },
+  "updateLine": {
+    "lines": [
+      {
+        "measure": "Label.# Data Updated",
+        "dates": [
+          "Dữ liệu[Ngày]"
+        ]
+      }
+    ]
+  },
+  "fontSizes": {
+    "cardValue": 24
+  },
+  "titleFontFamily": "Corbel",
+  "fontFamily": "Calibri",
+  "factTables": [
+    "Dữ liệu"
+  ],
+  "helperMeasures": [
+    "# MaxDate"
+  ]
+}

@@ -4,7 +4,7 @@
 
 ## 1. Cấu trúc một card
 
-Mỗi ô của card có một chỉ số chính và các dòng phụ bên dưới. Một dòng phụ gồm bốn phần:
+Mỗi ô của card có một chỉ số chính và các dòng phụ, mặc định ở bên dưới. Ô đủ rộng thì đặt được ở bên phải số chính, nội dung mỗi dòng giữ nguyên (điều kiện: L16 trong `DESIGN_RULES.md`). Một dòng phụ gồm bốn phần:
 
 ```text
 ┌─────────────────────────────────┐
@@ -20,6 +20,7 @@ Mỗi ô của card có một chỉ số chính và các dòng phụ bên dướ
 | --- | --- | --- |
 | Tiêu đề | `title` | Chữ, nêu rõ kỳ: "Năm 2024:" |
 | Giá trị | `period` | Số, cùng định dạng với measure chính |
+| Số chính trên card | `main` | Số, đúng bằng measure chính, định dạng động: "1.4 tỷ". Chỉ số phần trăm không cần lớp này |
 | Giá trị trên card | `compare` | Số, định dạng động: "1.2 tỷ" |
 | Thay đổi | `change` | Số (chênh lệch), định dạng động: "(+0.2 tỷ \| 17.0% ▲)" |
 | Màu | `color` | Mã màu |
@@ -32,9 +33,9 @@ Mỗi ô của card có một chỉ số chính và các dòng phụ bên dướ
 | Value | `compare`, màu trung tính | "1.2 tỷ" |
 | Detail | `change`, màu chữ theo `color`, nền trong suốt 100% | "(+0.2 tỷ \| 17.0% ▲)", ngay sau giá trị |
 
-- Layout: Style **Tabular**, Arrangement **Rows**, Value area 15%. Power BI chia phần còn lại **đều** cho tên kỳ và thay đổi, nên Value area càng lớn thì thay đổi càng dễ bị cắt "...". Vẫn bị cắt thì nới rộng ô hoặc bớt số ô trên một hàng: mỗi ô cần khoảng 360 px. Display units để None, Show blank as "–" ở Value và một dấu cách ở Detail.
+- Layout: Style **Tabular**, Arrangement **Rows**, Value area 15%. Power BI chia phần còn lại **đều** cho tên kỳ và thay đổi, nên Value area càng lớn thì thay đổi càng dễ bị cắt "...". Vẫn bị cắt thì nới rộng ô hoặc bớt số ô trên một hàng: mỗi ô cần khoảng 360 px, hoặc 585 px khi dòng phụ ở bên phải số chính. Display units để None, Show blank as "–" ở Value và một dấu cách ở Detail.
 - Dấu +/- nằm ở giá trị thay đổi. Tỉ lệ không lặp lại dấu, chiều đã có mũi tên. Tỉ lệ từ 1000% trở lên ghi ">999%".
-- `compare` và `change` tự rút gọn số theo đơn vị (đổi ở `numberFormats` trong `measure_templates.json`). Đơn vị phải khớp với số chính của card.
+- `main`, `compare` và `change` tự rút gọn số theo cùng một cách ghi đơn vị (đổi ở `numberFormats` trong `measure_templates.json`), nên số chính và dòng phụ luôn khớp nhau. Không đặt thẳng measure chính lên card với Display units Auto: Power BI sẽ ghi "1.4bn" cạnh dòng phụ "1.2 tỷ".
 - `label` là nhãn chữ, chỉ dùng ở nơi không nhận định dạng động.
 - `diff` (chênh lệch) và `diff_pct` (chênh lệch %) là measure trung gian, không đặt thẳng lên card.
 
@@ -44,6 +45,7 @@ Mỗi ô của card có một chỉ số chính và các dòng phụ bên dướ
 Measure A ──► period ──► diff ──► diff_pct ──► change (kèm diff, compare)
                            └────────────────► color
               period ──► compare
+Measure A ──► main (chỉ để hiển thị, không measure nào dùng lại)
 title (dùng chung cho mọi card cùng kỳ)
 ```
 
@@ -62,18 +64,19 @@ Chọn một kiểu bằng `style` và dùng cho cả model. Model đã có sẵ
 | `diff` | `Measure A Diff PY` | `DiffPY` | `# Diff PY Measure A` | `PY Diff` |
 | `diff_pct` | `Measure A Diff % PY` | `Diff % PY` | `# Diff % PY Measure A` | `PY Diff %` |
 | `label` | `# Label Measure A Diff % PY` | `Label Diff %PY` | `# Label Diff PY Measure A` | `PY Label` |
+| `main` | `# Main Measure A` | `Card Main` | `# Main Measure A` | `Card Main` |
 | `compare` | `# Compare Measure A PY` | `Compare PY` | `# Compare PY Measure A` | `PY Compare` |
 | `change` | `# Change Measure A PY` | `Change PY` | `# Change PY Measure A` | `PY Change` |
 | `color` | `# Color Measure A Diff PY` | `Color PY` | `# Color Diff PY Measure A` | `PY Color` |
 | `title` | `# Title PY` | `Card Title` | `# Title PY` | `Card Title` |
 
-- Tên có đủ ba thông tin: lớp, kỳ, chỉ số chính. Tên chỉ số viết y như measure chính.
+- Tên có đủ ba thông tin: lớp, kỳ, chỉ số chính (`main` không có kỳ). Tên chỉ số viết y như measure chính.
 - Chỉ measure trả về chữ mới mang tên "Label". Measure trả về số thì không, kể cả khi dùng để hiển thị.
 - `period`, `diff`, `diff_pct` nằm cùng bảng với measure chính. Các lớp hiển thị nằm ở `labelTable`; không đặt thì cũng cùng bảng.
 
 ## 4. Số trên card là số, không phải chữ
 
-- `FORMAT()` biến số thành chữ: dấu thập phân bị cố định, không đổi theo ngôn ngữ của người xem, không sắp xếp hay tính tiếp được. Vì vậy `compare` và `change` **trả về số**; đơn vị, dấu, tỉ lệ và mũi tên nằm trong **định dạng động** (Format: Dynamic).
+- `FORMAT()` biến số thành chữ: dấu thập phân bị cố định, không đổi theo ngôn ngữ của người xem, không sắp xếp hay tính tiếp được. Vì vậy `main`, `compare` và `change` **trả về số**; đơn vị, dấu, tỉ lệ và mũi tên nằm trong **định dạng động** (Format: Dynamic).
 - Rút gọn số bằng dấu phẩy đặt **trước** dấu thập phân: `#,0,,,.0" tỷ"`. Viết `#,0.0,,,` thì số không được rút gọn trên card.
 - Tỉ lệ và điểm phần trăm buộc phải ghép vào chuỗi định dạng dưới dạng chữ. Khi đó dùng `FORMAT(…, …, USERCULTURE())` để dấu thập phân theo ngôn ngữ của người xem, không ghi cố định `"en-US"`.
 - Không bật Display units ở ô có định dạng động, vì số sẽ bị rút gọn hai lần.

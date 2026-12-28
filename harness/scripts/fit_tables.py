@@ -1,9 +1,10 @@
 """Keep tables and matrices inside their frame, without a horizontal scroll bar (rule L14).
 
-Usage: python harness/scripts/fit_tables.py <Name.Report> [--apply]
+Usage: python harness/scripts/fit_tables.py <Name.Report> [--fill] [--apply]
 
 A table whose columns are wider than its frame gets column widths that add up to the frame, and headers that wrap.
-Tables that fit keep their settings. A matrix with a field across its columns grows with the data, so it is only
+Tables that fit keep their settings; with --fill, columns that leave much of the frame empty get wider (rule L17),
+but not so wide that the numbers drift apart, and never the companion columns of rule L7. A matrix with a field across its columns grows with the data, so it is only
 reported: put that field on the rows, or show fewer values of it.
 Widths of columns without a setting are estimated from the header and the font size; check a screenshot afterwards.
 Without --apply it only lists the tables. With --apply the change also appears in the open Power BI Desktop
@@ -20,7 +21,7 @@ from typing import Any, Dict, List, NamedTuple, Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from desktop_bridge import apply_changes  # noqa: E402
-from pair_columns import TABLES, set_column  # noqa: E402
+from pair_columns import TABLES, alignment, set_column  # noqa: E402
 from project_config import ConfigError, load_config  # noqa: E402
 from report_fonts import literal_value  # noqa: E402
 from sync_layout import set_property  # noqa: E402
@@ -30,6 +31,7 @@ CELL_PADDING = 12
 CHARACTER = 0.47  # average width of a character, as a share of the font size
 NUMBER = 80  # px; room for 8 digits
 MIN_TEXT, TEXT = 90, 150  # a column of names
+MOST_STRETCH = 1.8
 
 
 class Column(NamedTuple):
@@ -99,6 +101,32 @@ def fit_table(visual: Dict[str, Any], width: float) -> Fit:
     return fit
 
 
+def fill_table(visual: Dict[str, Any], width: float, limit: float, companion: float) -> float:
+    """Widen the columns of a table that leaves more than `limit` of its frame empty.
+
+    Returns the px that stay empty all the same, 0 if the table is full, or -1 if there was nothing to do.
+    """
+    fit = measure_table(visual, width)
+    objects = visual.setdefault("objects", {})
+    fixed = sum(c.width for c in fit.columns if c.width == companion)
+    wider = [c for c in fit.columns if c.width != companion]
+    total = sum(c.width for c in wider)
+    measures = {p["queryRef"] for p in visual["query"]["queryState"].get("Values", {}).get("projections", [])
+                if "Measure" in p.get("field", {})}
+    if fit.problem or not wider or fixed + total >= (1 - limit) * fit.room:
+        return -1
+    stretch = min((fit.room - fixed) / total, MOST_STRETCH)
+    for column in wider:
+        set_column(objects, "columnWidth", column.ref, {"value": int(column.width * stretch)})
+        # In a wide column a header on the left would stand far from its numbers.
+        if column.ref in measures and setting(objects, "columnFormatting", "alignment", column.ref) is None:
+            set_column(objects, "columnFormatting", column.ref, alignment(visual["visualType"], "Right"))
+    # Otherwise Power BI goes back to widths that follow the content.
+    set_property(objects, "columnHeaders", "autoSizeColumnWidth", False)
+    spare = fit.room - fixed - total * stretch
+    return spare if spare > limit * fit.room else 0
+
+
 def main() -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
@@ -106,6 +134,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("report", type=Path)
     parser.add_argument("--apply", action="store_true", help="Write the changes.")
+    parser.add_argument("--fill", action="store_true", help="Also widen the columns of tables that are mostly empty.")
     args = parser.parse_args()
     try:
         config = load_config()
@@ -120,16 +149,21 @@ def main() -> int:
             if visual.get("visualType") not in TABLES or container.get("isHidden"):
                 continue
             fit = fit_table(visual, container["position"]["width"])
-            if not fit.problem:
+            spare = -1.0
+            if args.fill and not fit.problem:
+                spare = fill_table(visual, container["position"]["width"], config["maxEmptySpace"],
+                                   config["companionColumnWidth"])
+            if not fit.problem and spare < 0:
                 continue
             page = json.loads((path.parents[2] / "page.json").read_text(encoding="utf-8-sig"))["displayName"]
             needed = sum(c.width for c in fit.columns)
             print(f"  {page} / {path.parent.name}: " + {
+                "": "giãn cột cho đầy khung" + (f"; vẫn thừa {spare:.0f} px, nên thu hẹp khung" if spare else ""),
                 "wide": f"cần khoảng {needed:.0f} px, khung có {fit.room:.0f} px; chia lại độ rộng cột",
                 "crowded": f"quá nhiều cột cho khung {fit.room:.0f} px; hãy bớt cột hoặc nới rộng bảng",
                 "open": "có trường trải theo cột nên bảng rộng theo dữ liệu; hãy chuyển trường đó sang hàng",
             }[fit.problem])
-            if fit.problem != "wide":
+            if fit.problem not in ("wide", ""):
                 continue
             total += 1
             if args.apply:
@@ -142,7 +176,7 @@ def main() -> int:
         print("Không có bảng nào cần chia lại độ rộng cột.")
         return 0
     if not args.apply:
-        print(f"{total} bảng rộng hơn khung. Thêm --apply để ghi.")
+        print(f"{total} bảng cần chỉnh độ rộng cột. Thêm --apply để ghi.")
         return 1
     print(f"Đã ghi {total} bảng.")
     if config["autoReload"]:

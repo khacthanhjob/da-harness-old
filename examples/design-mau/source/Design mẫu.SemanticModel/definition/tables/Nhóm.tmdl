@@ -1,0 +1,14 @@
+table Nhóm
+	lineageTag: 245c0e29-f4d3-5307-8101-1288852f1c6c
+
+	column Nhóm
+		dataType: string
+		lineageTag: c73a73e9-a3ec-51c7-a4c2-eff42f08704e
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Nhóm]
+
+	partition Nhóm = calculated
+		mode: import
+		source = DATATABLE("Nhóm", STRING, {{"Nhóm A"}, {"Nhóm B"}, {"Nhóm C"}, {"Nhóm D"}})
+

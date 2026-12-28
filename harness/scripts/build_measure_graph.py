@@ -151,6 +151,7 @@ MEASURE_ROLES = (
 )
 # Words of the harness's own naming patterns (config/measure_templates.json).
 RE_LABEL = re.compile(r"\blabel\b", re.IGNORECASE)
+RE_CARD_MAIN = re.compile(r"# Main\b")
 RE_DIFF = re.compile(r"\bdiff\b", re.IGNORECASE)
 RE_DIFF_PCT = re.compile(r"\bdiff\s*%", re.IGNORECASE)
 RE_PERIOD = re.compile(r"\b(?:PY|PM|PD|YoY|YTD|MTD|QTD)\b", re.IGNORECASE)
@@ -184,7 +185,7 @@ def classify_measure_role(
         return "dynamic"
     code = strip_dax_noise(expression).upper()
     text = f"{name}\n{display_folder or ''}"
-    if RE_LABEL.search(text) or "UNICHAR(" in code:
+    if RE_LABEL.search(text) or RE_CARD_MAIN.match(name) or "UNICHAR(" in code:
         return "label"
     if RE_DIFF_PCT.search(text):
         return "diff_pct"

@@ -1,0 +1,49 @@
+table Date
+	lineageTag: 1f058404-8809-5647-84ce-cf2e622e3af5
+	dataCategory: Time
+
+	column Ngày
+		dataType: dateTime
+		isKey
+		formatString: dd/mm/yyyy
+		lineageTag: c0796898-53d8-5102-bea1-c3179d567c1d
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Ngày]
+
+	column Năm
+		dataType: int64
+		formatString: 0
+		lineageTag: 87017627-80c3-5aa2-a395-1bec6706680b
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Năm]
+
+	column Tháng
+		dataType: string
+		lineageTag: a7d1792d-36f6-5854-94d9-2d1f91641a64
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Tháng]
+		sortByColumn: 'Thứ tự tháng'
+
+	column 'Thứ tự tháng'
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 0c883290-7437-5034-af29-e9ee149c6074
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Thứ tự tháng]
+
+	partition Date = calculated
+		mode: import
+		source =
+				SELECTCOLUMNS(
+				    CALENDAR(DATE(2025, 1, 1), DATE(2026, 12, 31)),
+				    "Ngày", [Date],
+				    "Năm", YEAR([Date]),
+				    "Tháng", FORMAT([Date], "MM/yyyy"),
+				    "Thứ tự tháng", YEAR([Date]) * 100 + MONTH([Date])
+				)
+
