@@ -23,6 +23,8 @@ from pbi_mcp_client import PowerBIMCPClient  # noqa: E402
 from project_config import ConfigError, load_config  # noqa: E402
 from read_pbix import read_pbix  # noqa: E402
 
+MAX_RESULTS = 100_000
+
 
 def normalize_text(text: str) -> str:
     """Case-insensitive, accent-insensitive normalization for Vietnamese matching."""
@@ -144,6 +146,11 @@ def safe_call(
         return {"_error": str(exc)}
 
 
+def list_all(client: PowerBIMCPClient, tool: str) -> Any:
+    """List every item: without maxResults the server silently stops after 200."""
+    return safe_call(client, tool, {"operation": "List", "filter": {"maxResults": MAX_RESULTS}})
+
+
 def unwrap_list(resp: Any) -> List[Dict[str, Any]]:
     if isinstance(resp, list):
         return resp
@@ -201,7 +208,7 @@ def extract_full_model(
 
         # Columns (flatten grouped [{tableName, columns: [...]}] response)
         all_columns: List[Dict[str, Any]] = []
-        cols_list_resp = safe_call(client, "column_operations", {"operation": "List"})
+        cols_list_resp = list_all(client, "column_operations")
         cols_groups = unwrap_list(cols_list_resp)
         for item in cols_groups:
             if isinstance(item, dict) and isinstance(item.get("columns"), list):
@@ -215,7 +222,7 @@ def extract_full_model(
                 all_columns.append(item)
 
         # Measures (flatten grouped [{tableName, measures: [...]}], then batch Get full DAX)
-        measures_list_resp = safe_call(client, "measure_operations", {"operation": "List"})
+        measures_list_resp = list_all(client, "measure_operations")
         measures_groups = unwrap_list(measures_list_resp)
         measures_summary: List[Dict[str, Any]] = []
         for item in measures_groups:
@@ -279,7 +286,7 @@ def extract_full_model(
         calc_groups = safe_call(
             client, "calculation_group_operations", {"operation": "ListGroups"}
         )
-        calendars = safe_call(client, "calendar_operations", {"operation": "List"})
+        calendars = list_all(client, "calendar_operations")
 
         tmdl_export_result = None
         if export_tmdl_dir:
