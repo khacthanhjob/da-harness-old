@@ -329,6 +329,7 @@ python harness\scripts\extract_model.py --pbix "source\<report>.pbix"
 
 ```powershell
 python harness\scripts\desktop_bridge.py status                                    # open reports, and whether they have unsaved changes
+python harness\scripts\desktop_bridge.py open "source\<report>.pbip"               # open it behind the other windows, and wait until it is ready
 python harness\scripts\desktop_bridge.py reload "source\<report>.Report"           # apply what is on disk now
 python harness\scripts\desktop_bridge.py refresh "source\<report>.Report"          # only when needed: press "Refresh now" if Desktop shows it, and wait
 python harness\scripts\desktop_bridge.py watch "source\<report>.Report"            # apply every later edit, until Ctrl+C
@@ -337,6 +338,7 @@ python harness\scripts\desktop_bridge.py screenshot "source\<report>.Report" out
 
 It needs Windows, Python, a Power BI Desktop version with Desktop Bridge, and a report saved as `.pbip` (**File > Save as**); `.pbix` files are not supported. Nothing has to be installed.
 
+- **Power BI Desktop never takes the screen.** People keep working while the harness runs, so every command leaves Desktop behind the other windows and does not touch the mouse or the focus. Open reports with `open`: a double-click, `Start-Process` or `start` brings Desktop to the front. If Windows cannot start Desktop in the background (the Microsoft Store version, for example), it can show for about a second before it is sent back. Do not control Desktop with mouse clicks, key presses or full-screen screenshots; use `screenshot` here. What only a person can do (Ctrl+S, signing in) is asked of them.
 - A reload discards unsaved changes in Desktop, so nothing is reloaded while Desktop reports any. Measures created over a live connection count until you press Ctrl+S.
 - Some Desktop builds (2.157.627.0, for example) always report unsaved changes. Add `--discard-unsaved` there, and only when all edits are made on disk.
 - Files with invalid JSON are not reloaded until fixed.

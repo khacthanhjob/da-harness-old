@@ -10,5 +10,6 @@
 - Page header, font sizes and visual sizes: use `python harness/scripts/sync_layout.py <Name.Report>` (preview first, then `--apply`). Do not place them by hand.
 - After changing a report, run `python harness/scripts/check_report_design.py <.pbix or .Report>` and fix every `LỖI`.
 - After editing `.Report` or `.SemanticModel` files yourself, run `python harness/scripts/desktop_bridge.py reload <Name.Report>` (`--model` for the semantic model), then check the pages with its `screenshot` command. Harness scripts reload by themselves. Never add `--discard-unsaved` without asking, except for the design sample, where the user allowed it.
+- Power BI Desktop must never take the user's screen, mouse or focus. Open reports only with `python harness/scripts/desktop_bridge.py open <Name.pbip>` (never `Start-Process`, `start` or a double-click), look at pages only with its `screenshot` command, and do not click or type in Desktop. If something needs that, such as Ctrl+S or signing in, ask the user.
 - After changing measures, run `python harness/scripts/check_model.py <.pbix> [<other .pbix>]`. Fix every `LỖI`; ask before deleting measures it calls unused.
 - Tests: `python -m unittest discover harness/tests` (needs `harness/requirements.txt`) and `npm test --prefix harness/tools/pbi-auto-reload`.
