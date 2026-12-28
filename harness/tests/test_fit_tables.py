@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
-from fit_tables import fit_table, measure_table  # noqa: E402
+from fit_tables import MOST_STRETCH, fill_table, fit_table, measure_table  # noqa: E402
 from pair_columns import literal  # noqa: E402
 
 
@@ -38,6 +38,22 @@ class FitTablesTest(unittest.TestCase):
         again = copy.deepcopy(visual)
         fit_table(again, 560)
         self.assertEqual(again, visual)
+
+    def test_fill_widens_columns_but_not_the_companions(self):
+        visual = table(self.NAMES, {"columnWidth": [
+            {"properties": {"value": literal(64)}, "selector": {"metadata": "T.Orders"}}]})
+        self.assertEqual(fill_table(copy.deepcopy(visual), 760, 0.25, 64), -1)  # full enough
+        self.assertEqual(fill_table(visual, 1000, 0.25, 64), 0)
+        after = measure_table(visual, 1000)
+        self.assertEqual((after.problem, after.columns[1].width), ("", 64))
+        aligned = {i["selector"]["metadata"] for i in visual["objects"]["columnFormatting"]}
+        self.assertEqual(aligned, {f"T.{name}" for name in self.NAMES[1:]})  # not the names, not the companion
+        self.assertGreater(sum(c.width for c in after.columns), 0.95 * after.room)
+        before = {c.ref: c.width for c in measure_table(table(["A", "B"]), 1800).columns}
+        small = table(["A", "B"])
+        self.assertGreater(fill_table(small, 1800, 0.25, 64), 800)  # the frame is what is too wide
+        for column in measure_table(small, 1800).columns:
+            self.assertLessEqual(column.width, before[column.ref] * MOST_STRETCH)
 
     def test_too_many_columns_and_fields_across(self):
         self.assertEqual(measure_table(table(self.NAMES), 300).problem, "crowded")

@@ -54,7 +54,8 @@ Found from the current folder upwards. Every setting is optional; command-line f
 | `headerGap` | `32` | Distance from the title and filters to the first chart or card, in px (rule L8) |
 | `companionColumnWidth` | `64` | Width in px of a table column that adds meaning to the measure before it (rule L7) |
 | `updateLine` | left, no lines | "Data updated" line of each page (rule D1) |
-| `cardPeriods`, `cardColors`, `lowerIsBetter` | `[]`, green/red/gray, `[]` | See [KPI Cards](#kpi-cards) |
+| `cardPeriods`, `cardColors`, `lowerIsBetter`, `cardRowWidth` | `[]`, green/red/gray, `[]`, `390` | See [KPI Cards](#kpi-cards) |
+| `maxEmptySpace` | `0.25` | Largest empty share of the width or height of a chart or table (rule L17) |
 | `header`, `fontSizes`, `fontFamily`, `titleFontFamily`, `chartSpace`, `compactCards` | See `scripts/project_config.py` | See [Header, Font Sizes and Visual Sizes](#header-font-sizes-and-visual-sizes) |
 | `yoyMode` | `"standard"` | `standard` or `maxdate` |
 | `measureTemplates` | `null` | Own copy of `config/measure_templates.json`, for other naming or DAX |
@@ -149,12 +150,13 @@ python harness\scripts\build_measure_graph.py --model-json output\semantic_model
 | --- | --- | --- |
 | Calculation | `period`, `diff`, `diff_pct` | Last year's value, difference, difference % |
 | Display | `title` | `Cùng kỳ đến 11/10/2024:` (one per period, shared by all cards): left side of a row |
+| Display | `main` | `1.4 tỷ`, the main number with the same kind of units as its rows (one per main measure; a percentage is shown as it is) |
 | Display | `compare` | `1.2 tỷ`, the compared value: right side of a row |
 | Display | `change` | `(+0.2 tỷ \| 17.0% ▲)`, difference and rate: right behind the compared value |
 | Display | `label` | `17% ▲`, or `–` when there is nothing to compare with. Text, not used on cards: ask for it with `--layers label` |
 | Display | `color` | Good, bad or neutral color, always from the same difference as the label |
 
-How the measures are organized, named and calculated: [`design/MEASURE_RULES.md`](design/MEASURE_RULES.md). `compare` and `change` return **numbers**. Units, sign, rate and arrow come from a dynamic format string (compatibility level 1601 or later), so decimal separators follow the language of the reader. For a measure that is itself a percentage (its format string contains `%`), the difference is in percentage points, e.g. `(+2.5 điểm % | 12.5% ▲)`.
+How the measures are organized, named and calculated: [`design/MEASURE_RULES.md`](design/MEASURE_RULES.md). `main`, `compare` and `change` return **numbers**. Units, sign, rate and arrow come from a dynamic format string (compatibility level 1601 or later), so decimal separators follow the language of the reader. For a measure that is itself a percentage (its format string contains `%`), the difference is in percentage points, e.g. `(+2.5 điểm % | 12.5% ▲)`.
 
 Create the measures in the open report, then save with Ctrl+S (without `--apply` nothing is written):
 
@@ -170,7 +172,9 @@ python harness\scripts\build_card.py --origin "Measure A=Label A" --origin "Meas
 
 `output\semantic_model.json` is refreshed at the start of every run against Power BI Desktop, so run `extract_model.py` after `--apply`. Set the place with `--x --y --width --height`. Running again for the same measures updates the card and keeps its place.
 
-Settings in `harness.json`: `cardPeriods` (periods on the card), `cardColors` (`good`, `bad`, `neutral`), and `lowerIsBetter` (measures where an increase is bad).
+Sub-measures stand below the main number. `--sub-position right` puts them to its right, which makes the card lower. They must stay complete (rule L16): the main number gets just the width it needs, the rows need `cardRowWidth` (390 px), so a tile needs about 585 px. If it is narrower, or too low for all rows, the script keeps them below and says why. A new card is only as wide as its content, unless you give `--width`. `--sub-position below` moves them back. Changing the position also sets the height, unless you give `--height`; move the visuals below the card afterwards if needed.
+
+Settings in `harness.json`: `cardPeriods` (periods on the card), `cardColors` (`good`, `bad`, `neutral`), `lowerIsBetter` (measures where an increase is bad), and `cardRowWidth` (width in px of one whole sub-measure row on the right of the main number).
 
 ---
 
@@ -227,9 +231,16 @@ python harness\scripts\header_gap.py "source\<report>.Report" --apply
 ```powershell
 python harness\scripts\fit_tables.py "source\<report>.Report"          # preview
 python harness\scripts\fit_tables.py "source\<report>.Report" --apply
+python harness\scripts\fit_tables.py "source\<report>.Report" --fill --apply  # also widen the columns of tables that are mostly empty
 ```
 
-`pair_columns.py` handles tables and matrices (rule L7). A percentage calculated only from the measure right before it, such as its share of the total or its change, becomes narrow and left-aligned next to that measure, and shares its background color scale. It reads `output/semantic_model.json`, so run `extract_model.py` first.
+`check_empty_space.py` finds charts and tables that leave more than `maxEmptySpace` of their frame empty (rule L17). How full a visual is depends on the data, so it measures pictures of the pages in the open Power BI Desktop, which stays in the background. It changes nothing and says for every visual what helps, such as how many px lower the frame can be:
+
+```powershell
+python harness\scripts\check_empty_space.py "source\<report>.Report" --page "<page>"
+```
+
+`pair_columns.py` handles tables and matrices (rule L7). A percentage calculated only from the measure right before it, such as its share of the total or its change (a measure that returns a date may help to choose the period), becomes narrow and left-aligned next to that measure, and shares its background color scale. It reads `output/semantic_model.json`, so run `extract_model.py` first.
 
 ```powershell
 python harness\scripts\pair_columns.py "source\<report>.Report"          # list the columns
@@ -326,6 +337,7 @@ python harness\scripts\extract_model.py --pbix "source\<report>.pbix"
 
 ```powershell
 python harness\scripts\desktop_bridge.py status                                    # open reports, and whether they have unsaved changes
+python harness\scripts\desktop_bridge.py open "source\<report>.pbip"               # open it behind the other windows, and wait until it is ready
 python harness\scripts\desktop_bridge.py reload "source\<report>.Report"           # apply what is on disk now
 python harness\scripts\desktop_bridge.py refresh "source\<report>.Report"          # only when needed: press "Refresh now" if Desktop shows it, and wait
 python harness\scripts\desktop_bridge.py watch "source\<report>.Report"            # apply every later edit, until Ctrl+C
@@ -334,6 +346,7 @@ python harness\scripts\desktop_bridge.py screenshot "source\<report>.Report" out
 
 It needs Windows, Python, a Power BI Desktop version with Desktop Bridge, and a report saved as `.pbip` (**File > Save as**); `.pbix` files are not supported. Nothing has to be installed.
 
+- **Power BI Desktop never takes the screen.** People keep working while the harness runs, so every command leaves Desktop behind the other windows and does not touch the mouse or the focus. Open reports with `open`: a double-click, `Start-Process` or `start` brings Desktop to the front. If Windows cannot start Desktop in the background (the Microsoft Store version, for example), it can show for about a second before it is sent back. Do not control Desktop with mouse clicks, key presses or full-screen screenshots; use `screenshot` here. What only a person can do (Ctrl+S, signing in) is asked of them.
 - A reload discards unsaved changes in Desktop, so nothing is reloaded while Desktop reports any. Measures created over a live connection count until you press Ctrl+S.
 - Some Desktop builds (2.157.627.0, for example) always report unsaved changes. Add `--discard-unsaved` there, and only when all edits are made on disk.
 - Files with invalid JSON are not reloaded until fixed.

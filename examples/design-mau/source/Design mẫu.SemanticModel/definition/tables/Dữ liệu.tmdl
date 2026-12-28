@@ -1,0 +1,88 @@
+table 'Dữ liệu'
+	lineageTag: d9199960-6bb7-515f-bb8f-c0d46296ab06
+
+	column Ngày
+		dataType: dateTime
+		isHidden
+		formatString: dd/mm/yyyy
+		lineageTag: 7901067b-497a-5260-8da2-3aed4d7a7703
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Ngày]
+
+	column Nhóm
+		dataType: string
+		isHidden
+		lineageTag: b7445b11-2352-5fd8-9c56-6d36a6e07fc8
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Nhóm]
+
+	column Loại
+		dataType: string
+		isHidden
+		lineageTag: 2d632338-77ff-5284-ab9a-c6bd218cfb39
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Loại]
+
+	column 'Giá trị'
+		dataType: int64
+		formatString: #,0
+		lineageTag: ed744635-6057-5b36-82aa-3fb1b583a796
+		summarizeBy: sum
+		isNameInferred
+		sourceColumn: [Giá trị]
+
+	column 'Kế hoạch'
+		dataType: int64
+		formatString: #,0
+		lineageTag: 405245e4-7f4b-5d12-8c19-ec1db14adc87
+		summarizeBy: sum
+		isNameInferred
+		sourceColumn: [Kế hoạch]
+
+	column 'Số lượng'
+		dataType: int64
+		formatString: #,0
+		lineageTag: 223d5fac-ea5b-5751-a386-5fe32e6b220a
+		summarizeBy: sum
+		isNameInferred
+		sourceColumn: [Số lượng]
+
+	column 'Số đạt'
+		dataType: int64
+		formatString: #,0
+		lineageTag: 1703246c-863e-516d-9528-9466b97276d5
+		summarizeBy: sum
+		isNameInferred
+		sourceColumn: [Số đạt]
+
+	partition 'Dữ liệu' = calculated
+		mode: import
+		source =
+				// Dữ liệu giả, công thức cố định nên lần nào cũng ra cùng một số.
+				// 13 tháng vừa đủ cho tháng trước và cùng kỳ: 389 ngày x 4 nhóm x 3 loại = 4.668 dòng.
+				VAR first_day = DATE(2025, 12, 1)
+				VAR amounts =
+				    ADDCOLUMNS(
+				        CROSSJOIN(
+				            CALENDAR(first_day, DATE(2026, 12, 24)),
+				            SELECTCOLUMNS(GENERATESERIES(1, 4), "n", [Value]),
+				            SELECTCOLUMNS(GENERATESERIES(1, 3), "t", [Value])
+				        ),
+				        "plan", 1000000000 * (6 - [n]) / ([t] + 0.2 * [n]),
+				        "wave", 1 + 0.2 * SIN(INT([Date]) + [n]) + INT([Date] - first_day) * 0.0004 * ([n] - 2)
+				    )
+				RETURN
+				    SELECTCOLUMNS(
+				        amounts,
+				        "Ngày", [Date],
+				        "Nhóm", "Nhóm " & UNICHAR(64 + [n]),
+				        "Loại", "Loại " & [t],
+				        "Giá trị", INT([plan] * [wave]),
+				        "Kế hoạch", INT([plan]),
+				        "Số lượng", INT([plan] * [wave] / (250000 + 25000 * [n])),
+				        "Số đạt", INT([plan] * [wave] / (250000 + 25000 * [n]) * (0.5 + 0.05 * [n] + 0.03 * [t]))
+				    )
+

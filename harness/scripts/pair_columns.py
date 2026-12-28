@@ -3,7 +3,8 @@
 Usage: python harness/scripts/pair_columns.py <Name.Report> [--model output/semantic_model.json] [--apply]
 
 A companion is a percentage right behind a measure and calculated from that measure alone, such as its share
-of the total or its change against another period. It becomes narrow and left-aligned; the measure before it
+of the total or its change against another period (a measure that only gives a date may help). A percentage that
+adds up data of its own is a metric of its own. It becomes narrow and left-aligned; the measure before it
 is right-aligned, so that the two numbers stand next to each other. If the measure has a color scale, its
 companions get the same one: one color per metric. Everything else keeps its settings.
 Without --apply it only lists the columns. With --apply the change also appears in the open Power BI Desktop
@@ -14,37 +15,87 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 from typing import Any, Dict, Iterator, List, Optional, Set, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from check_model import dependencies  # noqa: E402
+from build_measure_graph import detect_date_table  # noqa: E402
+from check_model import clean, dependencies  # noqa: E402
 from desktop_bridge import apply_changes  # noqa: E402
 from project_config import ConfigError, load_config  # noqa: E402
 from report_fonts import literal_value  # noqa: E402
 from report_refs import measure_names  # noqa: E402
 
 TABLES = {"tableEx", "pivotTable"}
-# Header and totals follow the alignment of the numbers.
-WHOLE_COLUMN = {"styleHeader": True, "styleTotal": True, "styleSubtotals": True}
+# Functions that add up a column of their own, functions that do so with an expression per row, and row counts.
+RE_COLUMN_TOTAL = re.compile(
+    r"\b(?:SUM|AVERAGE|AVERAGEA|COUNT|COUNTA|COUNTBLANK|DISTINCTCOUNT|DISTINCTCOUNTNOBLANK|MEDIAN|MIN|MAX|PRODUCT)"
+    r"\s*\(\s*('[^']*'|[^\W\d]\w*)?\s*\[([^\]]+)\]", re.IGNORECASE)
+RE_ROW_TOTAL = re.compile(r"\b(?:SUMX|AVERAGEX|COUNTX|COUNTAX|MINX|MAXX|MEDIANX|PRODUCTX)\s*\(", re.IGNORECASE)
+RE_ROW_COUNT = re.compile(r"\bCOUNTROWS\s*\(\s*('[^']*'|[^\W\d]\w*)\s*\)", re.IGNORECASE)
+RE_COLUMN = re.compile(r"('[^']*'|[^\W\d]\w*)?\s*\[([^\]]+)\]")
+
+
+def arguments(code: str, start: int) -> List[str]:
+    """The arguments of the function whose opening bracket is right before `start`."""
+    found, depth, begin, quote = [], 0, start, ""
+    for index in range(start, len(code)):
+        char = code[index]
+        if quote:
+            quote = "" if char == quote else quote
+        elif char in "'[":
+            quote = "]" if char == "[" else char
+        elif char in "({":
+            depth += 1
+        elif char in ")}" and depth:
+            depth -= 1
+        elif char == ")" or (char == "," and not depth):
+            found.append(code[begin:index])
+            begin = index + 1
+            if char == ")":
+                break
+    return found
 
 
 class Model:
     def __init__(self, model: Dict[str, Any]):
         self.uses, _ = dependencies(model)
         self.formats = {m["name"]: m.get("formatString") or "" for m in model["measures"]}
+        self.codes = {m["name"]: clean(m.get("expression", "")) for m in model["measures"]}
+        self.names = {name.casefold() for name in self.codes}
+        # A date only chooses the period: it is no quantity.
+        self.dates = {m["name"] for m in model["measures"] if m.get("dataType") == "DateTime"}
+        self.date_table = detect_date_table(model["tables"], model["columns"])["table"].casefold()
+        self.date_columns = {(c["tableName"].casefold(), c["name"].casefold())
+                             for c in model["columns"] if c.get("dataType") == "DateTime"}
+
+    def own_data(self, name: str) -> bool:
+        """Whether the formula itself adds up data, instead of only using other measures."""
+        code = self.codes[name]
+
+        def data(table: str, column: str) -> bool:
+            table, column = (table or "").strip("'").casefold(), column.strip().casefold()
+            return column not in self.names and table != self.date_table and (table, column) not in self.date_columns
+
+        if any(data(*match) for match in RE_COLUMN_TOTAL.findall(code)):
+            return True
+        if any(table.strip("'").casefold() != self.date_table for table in RE_ROW_COUNT.findall(code)):
+            return True
+        per_row = [text for match in RE_ROW_TOTAL.finditer(code) for text in arguments(code, match.end())[1:2]]
+        return any(data(*match) for text in per_row for match in RE_COLUMN.findall(text))
 
     def only_from(self, name: str, main: str) -> bool:
-        """Whether every path from `name` down to the data goes through `main`."""
+        """Whether every number behind `name` comes from `main`."""
         todo, seen, reached = [name], set(), False
         while todo:
             current = todo.pop()
             if current == main:
                 reached = True
-            elif current not in seen:
+            elif current not in seen and current not in self.dates:
                 seen.add(current)
-                if not self.uses.get(current):
+                if not self.uses.get(current) or self.own_data(current):
                     return False
                 todo += self.uses[current]
         return reached
@@ -82,6 +133,15 @@ def column_pairs(visual: Dict[str, Any], model: Model) -> Iterator[Tuple[str, Li
 def literal(value: Any) -> Dict[str, Any]:
     text = f"'{value}'" if isinstance(value, str) else str(value).lower() if isinstance(value, bool) else f"{value:g}D"
     return {"expr": {"Literal": {"Value": text}}}
+
+
+def alignment(kind: str, side: str) -> Dict[str, Any]:
+    """Settings that align a whole column: header and totals follow the numbers.
+
+    Only a matrix has subtotals. Desktop drops that setting from a table when it saves the report.
+    """
+    return {"alignment": side, "styleHeader": True, "styleTotal": True,
+            **({"styleSubtotals": True} if kind == "pivotTable" else {})}
 
 
 def set_column(objects: Dict[str, Any], kind: str, column: str, values: Dict[str, Any]) -> bool:
@@ -133,10 +193,10 @@ def pair_columns(visual: Dict[str, Any], model: Model, width: float) -> Set[str]
     projections = {p["queryRef"]: p for p in visual.get("query", {}).get("queryState", {}).get("Values", {}).get("projections", [])}
     for main, companions in column_pairs(visual, model):
         objects = visual.setdefault("objects", {})
-        if set_column(objects, "columnFormatting", main, {"alignment": "Right", **WHOLE_COLUMN}):
+        if set_column(objects, "columnFormatting", main, alignment(visual["visualType"], "Right")):
             changed.add(main)
         for column in companions:
-            aligned = set_column(objects, "columnFormatting", column, {"alignment": "Left", **WHOLE_COLUMN})
+            aligned = set_column(objects, "columnFormatting", column, alignment(visual["visualType"], "Left"))
             colored = share_color(objects, main, projections[column])
             if set_column(objects, "columnWidth", column, {"value": width}) or aligned or colored:
                 changed.add(column)

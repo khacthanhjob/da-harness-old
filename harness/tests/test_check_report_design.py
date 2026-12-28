@@ -5,7 +5,8 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
-from check_report_design import Page, Visual, check_page, load_pbir  # noqa: E402
+from card_layout import Tile  # noqa: E402
+from check_report_design import Page, Visual, check_page, load_pbir, read_side_tile  # noqa: E402
 
 
 def chart(title="Chỉ số A theo nhóm", x=0, y=0, **kwargs):
@@ -30,6 +31,38 @@ class CheckPageTest(unittest.TestCase):
 
     def test_cards_need_no_title(self):
         self.assertEqual(codes(Visual("cardVisual", 0, 0, 10, 10, None)), [])
+
+    def test_sub_measures_on_the_right_need_room(self):
+        def card(*tile):
+            return Visual("cardVisual", 0, 0, 1500, 96, None, side_tile=Tile(*tile))
+        self.assertEqual(codes(card(620, 96, 3, 160, 28)), [])
+        self.assertEqual(codes(card(560, 96, 1, 160, 30)), ["L16"])  # too narrow
+        self.assertEqual(codes(card(620, 60, 2, 160, 28)), ["L16"])  # too low
+        self.assertEqual(codes(card(620, 96, 2, 160, 50)), ["L16"])  # rows cut off by the half for the main number
+        self.assertEqual(codes(card(620, 96, 2, 160, 15)), ["L16"])  # main number cut off
+        for tile in ((1200, 96, 2, 160, 14), (780, 96, 2, 160, 46)):
+            found = check_page(Page("P", 1920, 900, [card(*tile)]))
+            self.assertEqual([(level, code) for level, code, _ in found], [("NHẮC", "L16")])  # mostly empty
+
+    def test_reads_the_tiles_of_a_card(self):
+        def value(text):
+            return {"expr": {"Literal": {"Value": text}}}
+        objects = {
+            "layout": [{"properties": {"columnCount": value("2L"), "cellPadding": value("8L")}}],
+            "referenceLabelLayout": [{"properties": {"position": value("'right'")}, "selector": {"id": "default"}}],
+            "referenceLabel": [{"properties": {"value": {}}, "selector": {"metadata": main, "id": row}}
+                               for main, row in (("a", "1"), ("a", "2"), ("b", "1"), ("old", "1"), ("old", "2"), ("old", "3"))],
+        }
+
+        def tile(objects, themes=()):
+            return read_side_tile("cardVisual", objects, ["a", "b", "c"], 1008, 208, list(themes))
+        self.assertEqual(tile(objects)[:3], (500, 100, 2))
+        self.assertEqual(tile(objects).share, 50)
+        del objects["referenceLabelLayout"]
+        self.assertIsNone(tile(objects))
+        theme = {"visualStyles": {"cardVisual": {"*": {"referenceLabelLayout": [{"position": "right"}]}}}}
+        self.assertEqual(tile(objects, [theme])[:3], (500, 100, 2))
+        self.assertIsNone(tile({}, [theme]))  # no sub-measures
 
     def test_layout(self):
         other = "Chỉ số A theo tháng"

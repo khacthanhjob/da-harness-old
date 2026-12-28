@@ -2,9 +2,10 @@
 
 For every main measure and every period, creates
   calculation: compared value, difference, difference %
-  display:     title of the period (left side of a row), compared value and change
+  display:     main number with the same kind of units as its rows, unless it is a percentage,
+               title of the period (left side of a row), compared value and change
                ("1.2 tỷ (+0.2 tỷ | 17.0% ▲)", next to each other on the right side), color of the change
-Compared value and change are numbers: units, sign, rate and arrow come from their dynamic format string.
+Main number, compared value and change are numbers: units, sign, rate and arrow come from their dynamic format string.
 How they are organized: harness/design/MEASURE_RULES.md
 
 1. Preview, then create the measures in the open report (save with Ctrl+S afterwards):
@@ -13,9 +14,11 @@ How they are organized: harness/design/MEASURE_RULES.md
      ... --validate-dax --apply    create the measures
 2. Add the card to a page of a .pbip report (PBIR format):
      ... --report "source/<Name>.Report" --page "<page>"
+     ... --sub-position right      sub-measures next to the main number instead of below it. A card that is too narrow
+                                   for whole rows keeps them below (rule L16, setting cardRowWidth).
    Then the rows are checked against their main measure (check_card_values.py): exit code 1 = conflicts.
 
-Settings in harness.json: cardPeriods and language (required), cardColors, lowerIsBetter.
+Settings in harness.json: cardPeriods and language (required), cardColors, lowerIsBetter, cardRowWidth.
 """
 from __future__ import annotations
 
@@ -24,7 +27,7 @@ import hashlib
 import json
 import sys
 from pathlib import Path
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from automate_measures import (  # noqa: E402
@@ -33,19 +36,21 @@ from automate_measures import (  # noqa: E402
     load_templates,
     validate_plan_dax_via_mcp,
 )
+from card_layout import (  # noqa: E402
+    BELOW, CARD_BASE_HEIGHT, COMFORT, RIGHT, TILE_GAP, card_height, fitted, side_problem, side_width,
+    sub_position, tile_of,
+)
 from check_card_values import check_cards, report_findings  # noqa: E402
 from desktop_bridge import apply_changes  # noqa: E402
 from extract_model import connect_to_model, extract_full_model  # noqa: E402
 from pbi_mcp_client import PowerBIMCPClient  # noqa: E402
-from project_config import ConfigError, ProjectConfig, load_config  # noqa: E402
+from project_config import DEFAULTS, ConfigError, ProjectConfig, load_config  # noqa: E402
 from read_pbix import load_model  # noqa: E402
 from report_refs import load_refs  # noqa: E402
 
-CARD_LAYERS = ["period", "diff", "diff_pct", "title", "compare", "change", "color"]
+CARD_LAYERS = ["main", "period", "diff", "diff_pct", "title", "compare", "change", "color"]
 VISUAL_SCHEMA = "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.4.0/schema.json"
 MARGIN = 24
-# Fits the default font sizes: the main value with its name, then one row per period.
-CARD_BASE_HEIGHT, CARD_ROW_HEIGHT = 96, 22
 # Without these, themes leave wide margins and a gap above the rows.
 CARD_SPACE: Dict[str, Dict[str, Any]] = {
     "padding": {
@@ -80,8 +85,11 @@ def plan_cards(
             measures.setdefault(measure["name"].lower(), measure)
         cards.append({
             "origin": plan["originMeasure"],
+            # The measure on the card: the origin itself if it needs no units.
+            "main": next((m["name"] for m in plan["measures"] if m["layerKey"] == "main"), plan["originMeasure"]),
             "periods": [
-                {m["layerKey"]: m["name"] for m in plan["measures"] if m["period"] == period} for period in periods
+                {m["layerKey"]: m["name"] for m in plan["measures"]
+                 if m["period"] == period and m["layerKey"] != "main"} for period in periods
             ],
         })
     planned = sorted(measures.values(), key=lambda m: m["creationStep"])
@@ -138,10 +146,10 @@ def card_visual(
         }],
     }
     for card, label in zip(cards, labels):
-        origin = card["origin"]
-        query_ref = f"{tables[origin.lower()]}.{origin}"
+        main = card["main"]
+        query_ref = f"{tables[main.lower()]}.{main}"
         projections.append(
-            {"field": field(origin), "queryRef": query_ref, "nativeQueryRef": origin, "displayName": label}
+            {"field": field(main), "queryRef": query_ref, "nativeQueryRef": main, "displayName": label}
         )
         for order, names in enumerate(card["periods"]):
             fixed = {"metadata": query_ref, "id": "field-" + short_id(query_ref, names["period"])}
@@ -174,6 +182,8 @@ def card_visual(
                     "style": literal("Cards"),
                     "maxTiles": {"expr": {"Literal": {"Value": f"{len(cards)}L"}}},
                 }}],
+                # Automatic units ("bn", "M") would differ from the units of the rows.
+                "value": [{"properties": literals({"labelDisplayUnits": 1}), "selector": default}],
                 "divider": [{"properties": {"show": literal(False)}, "selector": default}],
                 "padding": [{"properties": literals(CARD_SPACE["padding"]), "selector": default}],
                 "spacing": [{"properties": literals(CARD_SPACE["spacing"]), "selector": default}],
@@ -213,9 +223,14 @@ def find_page(report: Path, name: str) -> Path:
 
 
 def add_card(
-    report: Path, page_name: str, plan: Dict[str, Any], labels: List[str], place: Dict[str, float]
+    report: Path, page_name: str, plan: Dict[str, Any], labels: List[str], place: Dict[str, float],
+    subs: Optional[str] = None, row_width: float = DEFAULTS["cardRowWidth"],
+    value_font: Optional[float] = None,
 ) -> Path:
-    """Write the card; running again for the same measures updates it and keeps its place on the page."""
+    """Write the card; running again for the same measures updates it and keeps its place on the page.
+
+    `subs`: sub-measures "below" or "right"; None = as the card has them now. They only go right where they fit.
+    """
     missing = [m["name"] for m in plan["measures"] if m["action"] == "create"]
     if missing:
         raise ValueError("model chưa có các measure sau, hãy chạy với --apply rồi lưu trước: " + ", ".join(missing))
@@ -224,16 +239,44 @@ def add_card(
     tables = {m["name"].lower(): m["tableName"] for m in plan["measures"]} | plan["originTables"]
     visual = card_visual(plan["cards"], labels, tables, {})
     path = page_file.parent / "visuals" / visual["name"] / "visual.json"
+    rows = max(len(card["periods"]) for card in plan["cards"])
+    before = None
     if path.is_file():
-        position = json.loads(path.read_text(encoding="utf-8-sig"))["position"]
+        current = json.loads(path.read_text(encoding="utf-8-sig"))
+        position = current["position"]
+        before = sub_position(current["visual"].get("objects", {})) or BELOW
     else:
         used = [json.loads(p.read_text(encoding="utf-8-sig"))["position"].get("z", 0)
                 for p in page_file.parent.glob("visuals/*/visual.json")]
         position = {
             "x": MARGIN, "y": MARGIN, "z": max(used, default=0) + 1,
-            "width": page["width"] - 2 * MARGIN, "height": CARD_BASE_HEIGHT + CARD_ROW_HEIGHT * max(len(card["periods"]) for card in plan["cards"]),
+            "width": page["width"] - 2 * MARGIN, "height": CARD_BASE_HEIGHT,
         }
-    visual["position"] = {**position, **place}
+    subs = subs or before or BELOW
+    position = {**position, **place}
+    height = position["height"]
+    if subs != before and "height" not in place:
+        position["height"] = card_height(subs, rows)
+    objects = visual["visual"]["objects"]
+    if value_font:
+        objects["value"][0]["properties"]["fontSize"] = literal(value_font)
+    if subs == RIGHT:
+        mains = [p["queryRef"] for p in visual["visual"]["query"]["queryState"]["Data"]["projections"]]
+        if before is None and "width" not in place:
+            # As wide as its content: what is left of the page is for another visual.
+            need = side_width(tile_of(objects, mains, 0, 0, labels).callout, row_width) * COMFORT
+            position["width"] = min(position["width"], round(len(mains) * (need + TILE_GAP) - TILE_GAP))
+        tile = fitted(tile_of(objects, mains, position["width"], position["height"], labels))
+        problem = side_problem(tile, row_width)
+        if problem:
+            subs = BELOW
+            position["height"] = max(height, card_height(BELOW, rows))
+            print(f"Giữ chỉ số con ở dưới để không bị cắt chữ: {problem}. Card cao {position['height']:g} px.")
+        else:
+            objects["layout"][0]["properties"]["calloutSize"] = literal(tile.share)
+            objects["referenceLabelLayout"][0]["properties"]["verticalAlignment"] = literal("middle")
+    objects["referenceLabelLayout"][0]["properties"]["position"] = literal(subs)
+    visual["position"] = position
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(visual, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     return path
@@ -244,6 +287,8 @@ def print_plan(plan: Dict[str, Any]) -> None:
     marks = {"create": "tạo mới", "update": "cập nhật", "skip": "đã có"}
     for card in plan["cards"]:
         print(f"\n[{card['origin']}]")
+        if card["main"] in action:
+            print(f"  {marks[action[card['main']]]:<9} {'main':<9} {card['main']}")
         for names in card["periods"]:
             for layer, name in names.items():
                 print(f"  {marks[action[name]]:<9} {layer:<9} {name}")
@@ -287,6 +332,8 @@ def main() -> int:
     parser.add_argument("--apply", action="store_true", help="Create the measures in Power BI Desktop.")
     parser.add_argument("--report", type=Path, help="PBIR .Report folder to add the card to.")
     parser.add_argument("--page", help="Display name of the page.")
+    parser.add_argument("--sub-position", choices=(BELOW, RIGHT),
+                        help="Sub-measures below the main number (default) or to its right, if they fit there.")
     for name in ("x", "y", "width", "height"):
         parser.add_argument(f"--{name}", type=float)
     args = parser.parse_args()
@@ -307,7 +354,8 @@ def main() -> int:
         print_plan(plan)
         if args.report:
             place = {k: getattr(args, k) for k in ("x", "y", "width", "height") if getattr(args, k) is not None}
-            path = add_card(args.report, args.page, plan, [label for _, label in args.origin], place)
+            path = add_card(args.report, args.page, plan, [label for _, label in args.origin], place,
+                            args.sub_position, config["cardRowWidth"], config["fontSizes"].get("cardValue"))
             print(f"Đã ghi card vào {path}")
             if config["autoReload"]:
                 print(apply_changes(args.report)[1])

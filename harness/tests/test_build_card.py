@@ -1,14 +1,18 @@
+import contextlib
+import io
 import json
 import sys
 import tempfile
 import unittest
+from dataclasses import replace
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
-from check_model import check_card_rows  # noqa: E402
+from check_model import check_card_rows, with_real_mains  # noqa: E402
 from build_card import add_card, parse_origin, plan_cards  # noqa: E402
+from card_layout import side_problem, side_waste, sub_position, tile_of  # noqa: E402
 from project_config import ProjectConfig  # noqa: E402
-from report_refs import load_refs  # noqa: E402
+from report_refs import ReportRefs, load_refs  # noqa: E402
 
 CONFIG = ProjectConfig({"language": "en", "cardPeriods": ["PY", "YoY ToDate"], "maxDateMeasure": "Last", "lowerIsBetter": ["metric b"]})
 
@@ -30,8 +34,8 @@ class PlanTest(unittest.TestCase):
     def test_titles_are_shared(self):
         names = [m["name"] for m in make_plan(new_model())["measures"]]
         self.assertEqual(len(names), len(set(names)))
-        # 2 measures x 2 periods x 6 own layers + 2 shared titles
-        self.assertEqual(len(names), 26)
+        # 2 measures x (2 periods x 6 own layers + 1 main number) + 2 shared titles
+        self.assertEqual(len(names), 28)
 
     def test_every_template_fills_in_for_both_styles(self):
         periods = ["PY", "PM", "PD", "YoY", "YoY Full", "YoY ToDate", "YTD", "MTD", "QTD"]
@@ -73,6 +77,21 @@ class PlanTest(unittest.TestCase):
                     self.assertEqual(measure["formatString"], "")
                     self.assertIn("RETURN", measure["formatStringExpression"])
 
+    def test_main_number_has_the_units_of_its_rows(self):
+        for style in ("modern", "prefix"):
+            for language, unit in (("vi", " tỷ"), ("en", "bn")):
+                model = new_model()
+                model["measures"][0]["formatString"] = "0.0%"
+                plan = make_plan(model, ProjectConfig({"style": style, "language": language, "cardPeriods": ["PY", "PM"]}))
+                self.assertEqual([c["main"] for c in plan["cards"]], ["Metric A", "# Main Metric B"])  # % has no units
+                main = next(m for m in plan["measures"] if m["name"] == "# Main Metric B")
+                compare = next(m for m in plan["measures"] if m["layerKey"] == "compare" and "Metric B" in m["name"])
+                self.assertEqual(main["expression"], "[Metric B]")
+                self.assertIn(unit, main["formatStringExpression"])
+                shared = lambda m: m["formatStringExpression"].partition("\n")[2]
+                self.assertEqual(shared(main), shared(compare))
+                self.assertTrue(all("main" not in names for c in plan["cards"] for names in c["periods"]))
+
     def test_origin_label(self):
         self.assertEqual(parse_origin("# Metric B=Chỉ số B"), ("# Metric B", "Chỉ số B"))
         self.assertEqual(parse_origin("# Metric B"), ("# Metric B", "Metric B"))
@@ -105,10 +124,63 @@ class CardTest(unittest.TestCase):
         path = self.add(model)
         self.assertEqual(json.loads(path.read_text(encoding="utf-8"))["position"]["x"], 50)
         used = set(load_refs(self.report).places)
-        self.assertLessEqual({"Metric A", "Metric B", "# Compare Metric A PY", "# Change Metric B YoY ToDate",
+        self.assertLessEqual({"# Main Metric A", "# Main Metric B", "# Compare Metric A PY", "# Change Metric B YoY ToDate",
                               "# Color Metric B Diff YoY ToDate"}, used)
         self.assertLessEqual(used, {m["name"] for m in model["measures"]})
         self.assertEqual(len(list(self.report.glob("definition/pages/p/visuals/*"))), 1)
+
+    def test_sub_measures_go_right_only_where_they_fit(self):
+        model = new_model()
+        model["measures"] += make_plan(model)["measures"]
+
+        def card(subs=None, **place):
+            with contextlib.redirect_stdout(io.StringIO()):
+                path = add_card(self.report, "kho", make_plan(model), ["Chỉ số A", "Chỉ số B"], place, subs)
+            data = json.loads(path.read_text(encoding="utf-8"))
+            return sub_position(data["visual"]["objects"]), data["position"]["height"], data["visual"]["objects"]
+
+        position, height, below = card()
+        self.assertEqual(below["value"][0]["properties"]["labelDisplayUnits"]["expr"]["Literal"]["Value"], "1D")
+        self.assertEqual((position, height), ("below", 140))
+        self.assertEqual(card("right")[:2], ("below", 140))  # two tiles in 952 px
+        card(height=200)
+        self.assertEqual(card("right")[:2], ("below", 200))  # its own height stays
+        self.assertEqual(card("right", height=60)[:2], ("below", 140))
+        position, height, right = card("right", width=1200)
+        self.assertEqual((position, height), ("right", 76))
+        self.assertEqual(card()[:2], ("right", 76))  # stays as it is
+        for name in ("referenceLabel", "referenceLabelTitle", "referenceLabelValue", "referenceLabelDetail"):
+            self.assertEqual(right[name], below[name])
+        self.assertEqual(card(width=1000)[:2], ("below", 140))  # narrower later on
+        self.assertEqual(card("right", width=1200, height=50)[:2], ("below", 140))  # too low for two rows
+        card("right", width=1200, height=96)
+        self.assertEqual(card("below")[:2], ("below", 140))
+        self.assertNotIn("calloutSize", card()[2]["layout"][0]["properties"])
+
+    def test_a_card_with_sub_measures_on_the_right_has_little_empty_space(self):
+        page = self.report / "definition/pages/p/page.json"
+        page.write_text(json.dumps({"displayName": "Kho", "width": 1920, "height": 700}), encoding="utf-8")
+        model = new_model()
+        model["measures"] += make_plan(model)["measures"]
+
+        def tile(labels, **place):
+            path = add_card(self.report, "kho", make_plan(model), labels, place, "right")
+            data = json.loads(path.read_text(encoding="utf-8"))
+            mains = [p["queryRef"] for p in data["visual"]["query"]["queryState"]["Data"]["projections"]]
+            path.unlink()
+            return tile_of(data["visual"]["objects"], mains, data["position"]["width"], data["position"]["height"], labels)
+
+        row = CONFIG["cardRowWidth"]
+        short = tile(["Chỉ số A", "Chỉ số B"])
+        self.assertLess(short.width, 700)  # not half of the page
+        self.assertEqual((side_problem(short, row), side_waste(short, row)), ("", ""))
+        long = tile(["Chỉ số A có tên rất dài ở đây", "Chỉ số B"])
+        self.assertGreater(long.width, short.width)
+        self.assertGreater(long.share, short.share)
+        self.assertEqual(side_problem(long, row), "")
+        wide = tile(["Chỉ số A", "Chỉ số B"], width=1872)
+        self.assertLess(wide.share, short.share)  # the main number takes no more than it needs
+        self.assertIn("nội dung chỉ cần", side_waste(wide, row))
 
     def test_generated_cards_follow_the_measure_rules(self):
         for style in ("modern", "prefix"):
@@ -124,6 +196,12 @@ class CardTest(unittest.TestCase):
             self.assertFalse(any(row.in_title for row in refs.card_rows))
             self.assertTrue(all("Compare" in row.value and "Change" in row.label for row in refs.card_rows))
             self.assertEqual(check_card_rows(model, refs), [])
+            shown = [row.main for row in refs.card_rows]
+            self.assertIn("# Main Metric B", shown)
+            self.assertEqual({row.main for row in with_real_mains(model, refs.card_rows)}, {"Metric A", "Metric B"})
+            # Rows of another metric are still found.
+            swapped = [replace(row, main="# Main Metric B") for row in refs.card_rows if row.main == "Metric A"]
+            self.assertNotEqual(check_card_rows(model, ReportRefs(card_rows=swapped)), [])
 
 
 if __name__ == "__main__":
