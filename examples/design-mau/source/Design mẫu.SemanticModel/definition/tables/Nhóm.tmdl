@@ -11,4 +11,4 @@ table 'Nhóm'
 	partition 'Nhóm' = calculated
 		mode: import
 		source =
-				DATATABLE("Nhóm", STRING, {{"Nhóm A"}, {"Nhóm B"}, {"Nhóm C"}, {"Nhóm D"}, {"Nhóm E"}, {"Nhóm F"}})
+				DATATABLE("Nhóm", STRING, {{"Nhóm A"}, {"Nhóm B"}, {"Nhóm C"}, {"Nhóm D"}})
