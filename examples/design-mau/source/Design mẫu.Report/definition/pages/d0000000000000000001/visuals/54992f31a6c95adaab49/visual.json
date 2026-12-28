@@ -1,12 +1,12 @@
 {
-  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.4.0/schema.json",
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.16.0/schema.json",
   "name": "54992f31a6c95adaab49",
   "position": {
     "x": 24,
     "y": 712,
-    "width": 1872,
-    "height": 290,
     "z": 18000,
+    "height": 256,
+    "width": 1872,
     "tabOrder": 18000
   },
   "visual": {
@@ -175,13 +175,6 @@
                   "Value": "true"
                 }
               }
-            },
-            "styleSubtotals": {
-              "expr": {
-                "Literal": {
-                  "Value": "true"
-                }
-              }
             }
           },
           "selector": {
@@ -205,13 +198,6 @@
               }
             },
             "styleTotal": {
-              "expr": {
-                "Literal": {
-                  "Value": "true"
-                }
-              }
-            },
-            "styleSubtotals": {
               "expr": {
                 "Literal": {
                   "Value": "true"
@@ -245,13 +231,6 @@
                   "Value": "true"
                 }
               }
-            },
-            "styleSubtotals": {
-              "expr": {
-                "Literal": {
-                  "Value": "true"
-                }
-              }
             }
           },
           "selector": {
@@ -280,13 +259,6 @@
                   "Value": "true"
                 }
               }
-            },
-            "styleSubtotals": {
-              "expr": {
-                "Literal": {
-                  "Value": "true"
-                }
-              }
             }
           },
           "selector": {
@@ -310,13 +282,6 @@
               }
             },
             "styleTotal": {
-              "expr": {
-                "Literal": {
-                  "Value": "true"
-                }
-              }
-            },
-            "styleSubtotals": {
               "expr": {
                 "Literal": {
                   "Value": "true"
@@ -519,7 +484,7 @@
             "autoSizeColumnWidth": {
               "expr": {
                 "Literal": {
-                  "Value": "false"
+                  "Value": "true"
                 }
               }
             }

@@ -56,8 +56,8 @@ DEFAULTS: Dict[str, Any] = {
     # KPI cards: periods to compare with, and colors of the change label.
     "cardPeriods": [],
     "cardColors": {"good": "#1E7B34", "bad": "#C62828", "neutral": "#605E5C"},
-    # Least width of a card tile, in px, to put the sub-measures to the right of the main number. See card_layout.py.
-    "cardSideWidth": 800,
+    # Width of one whole sub-measure row, in px: needed to put them to the right of the main number. See card_layout.py.
+    "cardRowWidth": 390,
     # Measures where an increase is bad.
     "lowerIsBetter": [],
     # Page header in two rows, in px. See header_rows.py.
@@ -93,6 +93,8 @@ DEFAULTS: Dict[str, Any] = {
     },
     # Empty space inside charts and tables, in px; barGap is the gap between bars in %. null = leave as it is.
     "chartSpace": {"top": 8, "side": 12, "bottom": 8, "titleGap": 4, "plotGap": 6, "barGap": 25},
+    # Largest empty share of the width or height of a chart or table. See check_empty_space.py.
+    "maxEmptySpace": 0.25,
     # Rounded corners in px: panels are charts, tables and cards; controls are buttons and page navigation; inputs are
     # dropdowns. "theme" = as the theme rounds its charts; "auto" = less than the panels, by size. null = leave as it is.
     "cornerRadius": {"panel": "theme", "control": "auto", "input": "auto"},

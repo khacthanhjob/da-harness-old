@@ -54,7 +54,8 @@ Found from the current folder upwards. Every setting is optional; command-line f
 | `headerGap` | `32` | Distance from the title and filters to the first chart or card, in px (rule L8) |
 | `companionColumnWidth` | `64` | Width in px of a table column that adds meaning to the measure before it (rule L7) |
 | `updateLine` | left, no lines | "Data updated" line of each page (rule D1) |
-| `cardPeriods`, `cardColors`, `lowerIsBetter`, `cardSideWidth` | `[]`, green/red/gray, `[]`, `800` | See [KPI Cards](#kpi-cards) |
+| `cardPeriods`, `cardColors`, `lowerIsBetter`, `cardRowWidth` | `[]`, green/red/gray, `[]`, `390` | See [KPI Cards](#kpi-cards) |
+| `maxEmptySpace` | `0.25` | Largest empty share of the width or height of a chart or table (rule L17) |
 | `header`, `fontSizes`, `fontFamily`, `titleFontFamily`, `chartSpace`, `compactCards` | See `scripts/project_config.py` | See [Header, Font Sizes and Visual Sizes](#header-font-sizes-and-visual-sizes) |
 | `yoyMode` | `"standard"` | `standard` or `maxdate` |
 | `measureTemplates` | `null` | Own copy of `config/measure_templates.json`, for other naming or DAX |
@@ -171,9 +172,9 @@ python harness\scripts\build_card.py --origin "Measure A=Label A" --origin "Meas
 
 `output\semantic_model.json` is refreshed at the start of every run against Power BI Desktop, so run `extract_model.py` after `--apply`. Set the place with `--x --y --width --height`. Running again for the same measures updates the card and keeps its place.
 
-Sub-measures stand below the main number. `--sub-position right` puts them to its right, which makes the card lower. They must stay complete (rule L16): if a tile is narrower than `cardSideWidth` (800 px) or too low for all rows, the script keeps them below and says why. `--sub-position below` moves them back. Changing the position also sets the height, unless you give `--height`; move the visuals below the card afterwards if needed.
+Sub-measures stand below the main number. `--sub-position right` puts them to its right, which makes the card lower. They must stay complete (rule L16): the main number gets just the width it needs, the rows need `cardRowWidth` (390 px), so a tile needs about 585 px. If it is narrower, or too low for all rows, the script keeps them below and says why. A new card is only as wide as its content, unless you give `--width`. `--sub-position below` moves them back. Changing the position also sets the height, unless you give `--height`; move the visuals below the card afterwards if needed.
 
-Settings in `harness.json`: `cardPeriods` (periods on the card), `cardColors` (`good`, `bad`, `neutral`), `lowerIsBetter` (measures where an increase is bad), and `cardSideWidth` (least tile width in px for sub-measures on the right).
+Settings in `harness.json`: `cardPeriods` (periods on the card), `cardColors` (`good`, `bad`, `neutral`), `lowerIsBetter` (measures where an increase is bad), and `cardRowWidth` (width in px of one whole sub-measure row on the right of the main number).
 
 ---
 
@@ -230,6 +231,13 @@ python harness\scripts\header_gap.py "source\<report>.Report" --apply
 ```powershell
 python harness\scripts\fit_tables.py "source\<report>.Report"          # preview
 python harness\scripts\fit_tables.py "source\<report>.Report" --apply
+python harness\scripts\fit_tables.py "source\<report>.Report" --fill --apply  # also widen the columns of tables that are mostly empty
+```
+
+`check_empty_space.py` finds charts and tables that leave more than `maxEmptySpace` of their frame empty (rule L17). How full a visual is depends on the data, so it measures pictures of the pages in the open Power BI Desktop, which stays in the background. It changes nothing and says for every visual what helps, such as how many px lower the frame can be:
+
+```powershell
+python harness\scripts\check_empty_space.py "source\<report>.Report" --page "<page>"
 ```
 
 `pair_columns.py` handles tables and matrices (rule L7). A percentage calculated only from the measure right before it, such as its share of the total or its change (a measure that returns a date may help to choose the period), becomes narrow and left-aligned next to that measure, and shares its background color scale. It reads `output/semantic_model.json`, so run `extract_model.py` first.

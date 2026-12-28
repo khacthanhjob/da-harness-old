@@ -15,10 +15,10 @@ How they are organized: harness/design/MEASURE_RULES.md
 2. Add the card to a page of a .pbip report (PBIR format):
      ... --report "source/<Name>.Report" --page "<page>"
      ... --sub-position right      sub-measures next to the main number instead of below it. A card that is too narrow
-                                   for whole rows keeps them below (rule L16, setting cardSideWidth).
+                                   for whole rows keeps them below (rule L16, setting cardRowWidth).
    Then the rows are checked against their main measure (check_card_values.py): exit code 1 = conflicts.
 
-Settings in harness.json: cardPeriods and language (required), cardColors, lowerIsBetter, cardSideWidth.
+Settings in harness.json: cardPeriods and language (required), cardColors, lowerIsBetter, cardRowWidth.
 """
 from __future__ import annotations
 
@@ -37,7 +37,8 @@ from automate_measures import (  # noqa: E402
     validate_plan_dax_via_mcp,
 )
 from card_layout import (  # noqa: E402
-    BELOW, CARD_BASE_HEIGHT, RIGHT, card_height, side_problem, sub_position, tile_of,
+    BELOW, CARD_BASE_HEIGHT, COMFORT, RIGHT, TILE_GAP, card_height, fitted, side_problem, side_width,
+    sub_position, tile_of,
 )
 from check_card_values import check_cards, report_findings  # noqa: E402
 from desktop_bridge import apply_changes  # noqa: E402
@@ -223,7 +224,8 @@ def find_page(report: Path, name: str) -> Path:
 
 def add_card(
     report: Path, page_name: str, plan: Dict[str, Any], labels: List[str], place: Dict[str, float],
-    subs: Optional[str] = None, side_width: float = DEFAULTS["cardSideWidth"],
+    subs: Optional[str] = None, row_width: float = DEFAULTS["cardRowWidth"],
+    value_font: Optional[float] = None,
 ) -> Path:
     """Write the card; running again for the same measures updates it and keeps its place on the page.
 
@@ -255,15 +257,25 @@ def add_card(
     height = position["height"]
     if subs != before and "height" not in place:
         position["height"] = card_height(subs, rows)
+    objects = visual["visual"]["objects"]
+    if value_font:
+        objects["value"][0]["properties"]["fontSize"] = literal(value_font)
     if subs == RIGHT:
         mains = [p["queryRef"] for p in visual["visual"]["query"]["queryState"]["Data"]["projections"]]
-        problem = side_problem(
-            tile_of(visual["visual"]["objects"], mains, position["width"], position["height"]), side_width)
+        if before is None and "width" not in place:
+            # As wide as its content: what is left of the page is for another visual.
+            need = side_width(tile_of(objects, mains, 0, 0, labels).callout, row_width) * COMFORT
+            position["width"] = min(position["width"], round(len(mains) * (need + TILE_GAP) - TILE_GAP))
+        tile = fitted(tile_of(objects, mains, position["width"], position["height"], labels))
+        problem = side_problem(tile, row_width)
         if problem:
             subs = BELOW
             position["height"] = max(height, card_height(BELOW, rows))
             print(f"Giữ chỉ số con ở dưới để không bị cắt chữ: {problem}. Card cao {position['height']:g} px.")
-    visual["visual"]["objects"]["referenceLabelLayout"][0]["properties"]["position"] = literal(subs)
+        else:
+            objects["layout"][0]["properties"]["calloutSize"] = literal(tile.share)
+            objects["referenceLabelLayout"][0]["properties"]["verticalAlignment"] = literal("middle")
+    objects["referenceLabelLayout"][0]["properties"]["position"] = literal(subs)
     visual["position"] = position
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(visual, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
@@ -343,7 +355,7 @@ def main() -> int:
         if args.report:
             place = {k: getattr(args, k) for k in ("x", "y", "width", "height") if getattr(args, k) is not None}
             path = add_card(args.report, args.page, plan, [label for _, label in args.origin], place,
-                            args.sub_position, config["cardSideWidth"])
+                            args.sub_position, config["cardRowWidth"], config["fontSizes"].get("cardValue"))
             print(f"Đã ghi card vào {path}")
             if config["autoReload"]:
                 print(apply_changes(args.report)[1])

@@ -80,5 +80,6 @@
     "useEnhancedTooltips": true,
     "filterPaneHiddenInEditMode": true,
     "useDefaultAggregateDisplayName": true
-  }
+  },
+  "linguisticSchemaSyncVersion": 2
 }

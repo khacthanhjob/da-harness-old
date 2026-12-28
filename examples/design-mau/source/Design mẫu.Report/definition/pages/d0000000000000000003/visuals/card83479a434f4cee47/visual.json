@@ -1,12 +1,12 @@
 {
   "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.4.0/schema.json",
-  "name": "carde68fd96e0ca6a7db",
+  "name": "card83479a434f4cee47",
   "position": {
     "x": 24,
-    "y": 580,
-    "z": 9005,
-    "width": 1872,
-    "height": 140
+    "y": 448,
+    "z": 9010,
+    "width": 644,
+    "height": 76
   },
   "visual": {
     "visualType": "cardVisual",
@@ -22,42 +22,12 @@
                       "Entity": "Label"
                     }
                   },
-                  "Property": "# Main Measure B"
-                }
-              },
-              "queryRef": "Label.# Main Measure B",
-              "nativeQueryRef": "# Main Measure B",
-              "displayName": "Measure B"
-            },
-            {
-              "field": {
-                "Measure": {
-                  "Expression": {
-                    "SourceRef": {
-                      "Entity": "Label"
-                    }
-                  },
                   "Property": "# Main Measure D"
                 }
               },
               "queryRef": "Label.# Main Measure D",
               "nativeQueryRef": "# Main Measure D",
               "displayName": "Measure D"
-            },
-            {
-              "field": {
-                "Measure": {
-                  "Expression": {
-                    "SourceRef": {
-                      "Entity": "Measure"
-                    }
-                  },
-                  "Property": "Measure C"
-                }
-              },
-              "queryRef": "Measure.Measure C",
-              "nativeQueryRef": "Measure C",
-              "displayName": "Measure C"
             }
           ]
         }
@@ -77,7 +47,14 @@
             "maxTiles": {
               "expr": {
                 "Literal": {
-                  "Value": "3L"
+                  "Value": "1L"
+                }
+              }
+            },
+            "calloutSize": {
+              "expr": {
+                "Literal": {
+                  "Value": "28D"
                 }
               }
             }
@@ -249,10 +226,17 @@
                 }
               }
             },
+            "verticalAlignment": {
+              "expr": {
+                "Literal": {
+                  "Value": "'middle'"
+                }
+              }
+            },
             "position": {
               "expr": {
                 "Literal": {
-                  "Value": "'below'"
+                  "Value": "'right'"
                 }
               }
             }
@@ -263,62 +247,6 @@
         }
       ],
       "referenceLabel": [
-        {
-          "properties": {
-            "value": {
-              "expr": {
-                "Measure": {
-                  "Expression": {
-                    "SourceRef": {
-                      "Entity": "Label"
-                    }
-                  },
-                  "Property": "# Compare Measure B PM"
-                }
-              }
-            }
-          },
-          "selector": {
-            "data": [
-              {
-                "dataViewWildcard": {
-                  "matchingOption": 0
-                }
-              }
-            ],
-            "metadata": "Label.# Main Measure B",
-            "id": "field-2ad56fe884c184a7",
-            "order": 0
-          }
-        },
-        {
-          "properties": {
-            "value": {
-              "expr": {
-                "Measure": {
-                  "Expression": {
-                    "SourceRef": {
-                      "Entity": "Label"
-                    }
-                  },
-                  "Property": "# Compare Measure B YoY ToDate"
-                }
-              }
-            }
-          },
-          "selector": {
-            "data": [
-              {
-                "dataViewWildcard": {
-                  "matchingOption": 0
-                }
-              }
-            ],
-            "metadata": "Label.# Main Measure B",
-            "id": "field-fe91d590ba2005f1",
-            "order": 1
-          }
-        },
         {
           "properties": {
             "value": {
@@ -374,62 +302,6 @@
             "id": "field-765ae539b826e1ef",
             "order": 1
           }
-        },
-        {
-          "properties": {
-            "value": {
-              "expr": {
-                "Measure": {
-                  "Expression": {
-                    "SourceRef": {
-                      "Entity": "Label"
-                    }
-                  },
-                  "Property": "# Compare Measure C PM"
-                }
-              }
-            }
-          },
-          "selector": {
-            "data": [
-              {
-                "dataViewWildcard": {
-                  "matchingOption": 0
-                }
-              }
-            ],
-            "metadata": "Measure.Measure C",
-            "id": "field-f3ae97a11fc43408",
-            "order": 0
-          }
-        },
-        {
-          "properties": {
-            "value": {
-              "expr": {
-                "Measure": {
-                  "Expression": {
-                    "SourceRef": {
-                      "Entity": "Label"
-                    }
-                  },
-                  "Property": "# Compare Measure C YoY ToDate"
-                }
-              }
-            }
-          },
-          "selector": {
-            "data": [
-              {
-                "dataViewWildcard": {
-                  "matchingOption": 0
-                }
-              }
-            ],
-            "metadata": "Measure.Measure C",
-            "id": "field-002abf081a18c57a",
-            "order": 1
-          }
         }
       ],
       "referenceLabelTitle": [
@@ -444,90 +316,6 @@
             }
           },
           "selector": {
-            "metadata": "Label.# Main Measure B",
-            "id": "field-2ad56fe884c184a7"
-          }
-        },
-        {
-          "properties": {
-            "titleText": {
-              "expr": {
-                "Measure": {
-                  "Expression": {
-                    "SourceRef": {
-                      "Entity": "Label"
-                    }
-                  },
-                  "Property": "# Title PM"
-                }
-              }
-            }
-          },
-          "selector": {
-            "data": [
-              {
-                "dataViewWildcard": {
-                  "matchingOption": 0
-                }
-              }
-            ],
-            "metadata": "Label.# Main Measure B",
-            "id": "field-2ad56fe884c184a7"
-          }
-        },
-        {
-          "properties": {
-            "titleContentType": {
-              "expr": {
-                "Literal": {
-                  "Value": "'custom'"
-                }
-              }
-            }
-          },
-          "selector": {
-            "metadata": "Label.# Main Measure B",
-            "id": "field-fe91d590ba2005f1"
-          }
-        },
-        {
-          "properties": {
-            "titleText": {
-              "expr": {
-                "Measure": {
-                  "Expression": {
-                    "SourceRef": {
-                      "Entity": "Label"
-                    }
-                  },
-                  "Property": "# Title YoY ToDate"
-                }
-              }
-            }
-          },
-          "selector": {
-            "data": [
-              {
-                "dataViewWildcard": {
-                  "matchingOption": 0
-                }
-              }
-            ],
-            "metadata": "Label.# Main Measure B",
-            "id": "field-fe91d590ba2005f1"
-          }
-        },
-        {
-          "properties": {
-            "titleContentType": {
-              "expr": {
-                "Literal": {
-                  "Value": "'custom'"
-                }
-              }
-            }
-          },
-          "selector": {
             "metadata": "Label.# Main Measure D",
             "id": "field-4285a47cbdfdeffb"
           }
@@ -599,90 +387,6 @@
             ],
             "metadata": "Label.# Main Measure D",
             "id": "field-765ae539b826e1ef"
-          }
-        },
-        {
-          "properties": {
-            "titleContentType": {
-              "expr": {
-                "Literal": {
-                  "Value": "'custom'"
-                }
-              }
-            }
-          },
-          "selector": {
-            "metadata": "Measure.Measure C",
-            "id": "field-f3ae97a11fc43408"
-          }
-        },
-        {
-          "properties": {
-            "titleText": {
-              "expr": {
-                "Measure": {
-                  "Expression": {
-                    "SourceRef": {
-                      "Entity": "Label"
-                    }
-                  },
-                  "Property": "# Title PM"
-                }
-              }
-            }
-          },
-          "selector": {
-            "data": [
-              {
-                "dataViewWildcard": {
-                  "matchingOption": 0
-                }
-              }
-            ],
-            "metadata": "Measure.Measure C",
-            "id": "field-f3ae97a11fc43408"
-          }
-        },
-        {
-          "properties": {
-            "titleContentType": {
-              "expr": {
-                "Literal": {
-                  "Value": "'custom'"
-                }
-              }
-            }
-          },
-          "selector": {
-            "metadata": "Measure.Measure C",
-            "id": "field-002abf081a18c57a"
-          }
-        },
-        {
-          "properties": {
-            "titleText": {
-              "expr": {
-                "Measure": {
-                  "Expression": {
-                    "SourceRef": {
-                      "Entity": "Label"
-                    }
-                  },
-                  "Property": "# Title YoY ToDate"
-                }
-              }
-            }
-          },
-          "selector": {
-            "data": [
-              {
-                "dataViewWildcard": {
-                  "matchingOption": 0
-                }
-              }
-            ],
-            "metadata": "Measure.Measure C",
-            "id": "field-002abf081a18c57a"
           }
         },
         {
@@ -755,92 +459,6 @@
           },
           "selector": {
             "id": "default"
-          }
-        },
-        {
-          "properties": {
-            "detailValue": {
-              "expr": {
-                "Measure": {
-                  "Expression": {
-                    "SourceRef": {
-                      "Entity": "Label"
-                    }
-                  },
-                  "Property": "# Change Measure B PM"
-                }
-              }
-            },
-            "detailFontColor": {
-              "solid": {
-                "color": {
-                  "expr": {
-                    "Measure": {
-                      "Expression": {
-                        "SourceRef": {
-                          "Entity": "Label"
-                        }
-                      },
-                      "Property": "# Color Measure B Diff PM"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "selector": {
-            "data": [
-              {
-                "dataViewWildcard": {
-                  "matchingOption": 0
-                }
-              }
-            ],
-            "metadata": "Label.# Main Measure B",
-            "id": "field-2ad56fe884c184a7"
-          }
-        },
-        {
-          "properties": {
-            "detailValue": {
-              "expr": {
-                "Measure": {
-                  "Expression": {
-                    "SourceRef": {
-                      "Entity": "Label"
-                    }
-                  },
-                  "Property": "# Change Measure B YoY ToDate"
-                }
-              }
-            },
-            "detailFontColor": {
-              "solid": {
-                "color": {
-                  "expr": {
-                    "Measure": {
-                      "Expression": {
-                        "SourceRef": {
-                          "Entity": "Label"
-                        }
-                      },
-                      "Property": "# Color Measure B Diff YoY ToDate"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "selector": {
-            "data": [
-              {
-                "dataViewWildcard": {
-                  "matchingOption": 0
-                }
-              }
-            ],
-            "metadata": "Label.# Main Measure B",
-            "id": "field-fe91d590ba2005f1"
           }
         },
         {
@@ -927,92 +545,6 @@
             ],
             "metadata": "Label.# Main Measure D",
             "id": "field-765ae539b826e1ef"
-          }
-        },
-        {
-          "properties": {
-            "detailValue": {
-              "expr": {
-                "Measure": {
-                  "Expression": {
-                    "SourceRef": {
-                      "Entity": "Label"
-                    }
-                  },
-                  "Property": "# Change Measure C PM"
-                }
-              }
-            },
-            "detailFontColor": {
-              "solid": {
-                "color": {
-                  "expr": {
-                    "Measure": {
-                      "Expression": {
-                        "SourceRef": {
-                          "Entity": "Label"
-                        }
-                      },
-                      "Property": "# Color Measure C Diff PM"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "selector": {
-            "data": [
-              {
-                "dataViewWildcard": {
-                  "matchingOption": 0
-                }
-              }
-            ],
-            "metadata": "Measure.Measure C",
-            "id": "field-f3ae97a11fc43408"
-          }
-        },
-        {
-          "properties": {
-            "detailValue": {
-              "expr": {
-                "Measure": {
-                  "Expression": {
-                    "SourceRef": {
-                      "Entity": "Label"
-                    }
-                  },
-                  "Property": "# Change Measure C YoY ToDate"
-                }
-              }
-            },
-            "detailFontColor": {
-              "solid": {
-                "color": {
-                  "expr": {
-                    "Measure": {
-                      "Expression": {
-                        "SourceRef": {
-                          "Entity": "Label"
-                        }
-                      },
-                      "Property": "# Color Measure C Diff YoY ToDate"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "selector": {
-            "data": [
-              {
-                "dataViewWildcard": {
-                  "matchingOption": 0
-                }
-              }
-            ],
-            "metadata": "Measure.Measure C",
-            "id": "field-002abf081a18c57a"
           }
         }
       ],
@@ -1127,7 +659,7 @@
             "altText": {
               "expr": {
                 "Literal": {
-                  "Value": "'Thẻ chỉ số: Measure B, Measure D, Measure C, kèm giá trị so sánh và phần trăm thay đổi.'"
+                  "Value": "'Thẻ chỉ số: Measure D, kèm giá trị so sánh và phần trăm thay đổi.'"
                 }
               }
             }

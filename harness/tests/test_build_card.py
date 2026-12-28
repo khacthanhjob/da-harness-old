@@ -10,7 +10,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 from check_model import check_card_rows, with_real_mains  # noqa: E402
 from build_card import add_card, parse_origin, plan_cards  # noqa: E402
-from card_layout import sub_position  # noqa: E402
+from card_layout import side_problem, side_waste, sub_position, tile_of  # noqa: E402
 from project_config import ProjectConfig  # noqa: E402
 from report_refs import ReportRefs, load_refs  # noqa: E402
 
@@ -146,15 +146,41 @@ class CardTest(unittest.TestCase):
         card(height=200)
         self.assertEqual(card("right")[:2], ("below", 200))  # its own height stays
         self.assertEqual(card("right", height=60)[:2], ("below", 140))
-        position, height, right = card("right", width=1700)
-        self.assertEqual((position, height), ("right", 96))
-        self.assertEqual(card()[:2], ("right", 96))  # stays as it is
+        position, height, right = card("right", width=1200)
+        self.assertEqual((position, height), ("right", 76))
+        self.assertEqual(card()[:2], ("right", 76))  # stays as it is
         for name in ("referenceLabel", "referenceLabelTitle", "referenceLabelValue", "referenceLabelDetail"):
             self.assertEqual(right[name], below[name])
         self.assertEqual(card(width=1000)[:2], ("below", 140))  # narrower later on
-        self.assertEqual(card("right", width=1700, height=50)[:2], ("below", 140))  # too low for two rows
-        card("right", width=1700, height=96)
+        self.assertEqual(card("right", width=1200, height=50)[:2], ("below", 140))  # too low for two rows
+        card("right", width=1200, height=96)
         self.assertEqual(card("below")[:2], ("below", 140))
+        self.assertNotIn("calloutSize", card()[2]["layout"][0]["properties"])
+
+    def test_a_card_with_sub_measures_on_the_right_has_little_empty_space(self):
+        page = self.report / "definition/pages/p/page.json"
+        page.write_text(json.dumps({"displayName": "Kho", "width": 1920, "height": 700}), encoding="utf-8")
+        model = new_model()
+        model["measures"] += make_plan(model)["measures"]
+
+        def tile(labels, **place):
+            path = add_card(self.report, "kho", make_plan(model), labels, place, "right")
+            data = json.loads(path.read_text(encoding="utf-8"))
+            mains = [p["queryRef"] for p in data["visual"]["query"]["queryState"]["Data"]["projections"]]
+            path.unlink()
+            return tile_of(data["visual"]["objects"], mains, data["position"]["width"], data["position"]["height"], labels)
+
+        row = CONFIG["cardRowWidth"]
+        short = tile(["Chỉ số A", "Chỉ số B"])
+        self.assertLess(short.width, 700)  # not half of the page
+        self.assertEqual((side_problem(short, row), side_waste(short, row)), ("", ""))
+        long = tile(["Chỉ số A có tên rất dài ở đây", "Chỉ số B"])
+        self.assertGreater(long.width, short.width)
+        self.assertGreater(long.share, short.share)
+        self.assertEqual(side_problem(long, row), "")
+        wide = tile(["Chỉ số A", "Chỉ số B"], width=1872)
+        self.assertLess(wide.share, short.share)  # the main number takes no more than it needs
+        self.assertIn("nội dung chỉ cần", side_waste(wide, row))
 
     def test_generated_cards_follow_the_measure_rules(self):
         for style in ("modern", "prefix"):

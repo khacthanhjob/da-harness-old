@@ -1,12 +1,12 @@
 {
-  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.4.0/schema.json",
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.16.0/schema.json",
   "name": "e0fbd74e3c9907925d47",
   "position": {
     "x": 1288,
     "y": 556,
-    "width": 608,
-    "height": 340,
     "z": 23000,
+    "height": 340,
+    "width": 608,
     "tabOrder": 23000
   },
   "visual": {
@@ -46,7 +46,8 @@
                 }
               },
               "queryRef": "Measure.Measure B",
-              "nativeQueryRef": "Measure B"
+              "nativeQueryRef": "Measure B",
+              "active": true
             }
           ]
         },
