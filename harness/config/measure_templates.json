@@ -154,6 +154,18 @@
           "formatString": "",
           "dependsOn": []
         },
+        "main": {
+          "step": 1,
+          "role": "label",
+          "namePattern": "# Main {clean_base}",
+          "displayFolderPattern": "Card Main",
+          "formatString": "",
+          "dependsOn": [
+            "origin"
+          ],
+          "daxTemplate": "[{origin}]",
+          "formatExpression": "VAR amount = [{origin}]\n{number_format}\nRETURN\nnumber"
+        },
         "compare": {
           "step": 5,
           "role": "compare",
@@ -252,6 +264,18 @@
           "displayFolderPattern": "Card Title",
           "formatString": "",
           "dependsOn": []
+        },
+        "main": {
+          "step": 1,
+          "role": "label",
+          "namePattern": "# Main {clean_base}",
+          "displayFolderPattern": "Card Main",
+          "formatString": "",
+          "dependsOn": [
+            "origin"
+          ],
+          "daxTemplate": "[{origin}]",
+          "formatExpression": "VAR amount = [{origin}]\n{number_format}\nRETURN\nnumber"
         },
         "compare": {
           "step": 5,

@@ -211,6 +211,8 @@ def generate_measure_plan(
             points_label = layer_key == "label" and in_points and "daxTemplatePoints" in l_cfg
             if layer_key == "diff_pct" and in_points and "diff_pct" not in layers:
                 continue  # only needed by a label in percent
+            if layer_key == "main" and (in_points or period != periods[0]):
+                continue  # the same for every period; a percentage needs no unit
             m_name = l_cfg["namePattern"].format(**ctx)
             layer_measure_names[layer_key] = m_name
             ctx[f"{layer_key}_measure"] = m_name
@@ -242,7 +244,7 @@ def generate_measure_plan(
                 fmt_expression = ""  # a percentage needs no unit
             host_table = (
                 label_table
-                if (layer_key in ("label", "title", "compare", "change", "color") and label_table)
+                if (layer_key in ("label", "title", "main", "compare", "change", "color") and label_table)
                 else resolved_table
             )
 

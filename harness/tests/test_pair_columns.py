@@ -43,6 +43,36 @@ class PairColumnsTest(unittest.TestCase):
         self.assertEqual(self.pairs(column("A"), column("B"), column("A %")), [])
         self.assertEqual(self.pairs(column("x", "Column"), column("A")), [])
 
+    def test_a_date_measure_does_not_stop_a_companion(self):
+        model = Model({
+            "tables": [{"name": "Calendar"}],
+            "columns": [{"tableName": "Calendar", "name": "Day", "dataType": "DateTime"},
+                        {"tableName": "t", "name": "Sold on", "dataType": "DateTime"},
+                        {"tableName": "t", "name": "x", "dataType": "Int64"}],
+            "measures": [
+                measure("A", "SUM(t[x])"), measure("B", "COUNTROWS(t)"),
+                {**measure("Last", "MAX(t[Sold on])"), "dataType": "DateTime"},
+                measure("A ToDate", "CALCULATE([A], FILTER(SAMEPERIODLASTYEAR(Calendar[Day]), Calendar[Day] <= [Last]))"),
+                measure("A % ToDate", "DIVIDE([A] - [A ToDate], [A ToDate])", "0.0%"),
+                measure("A best", "DIVIDE([A], MAXX(ALLSELECTED(t[x]), [A]))", "0.0%"),
+                measure("A to last day", "DIVIDE([A], CALCULATE([A], Calendar[Day] = MAX(Calendar[Day])))", "0.0%"),
+                measure("Pass", "DIVIDE(SUM(t[passed]), [A])", "0.0%"),
+                measure("Pass X", "DIVIDE(SUMX(FILTER(t, t[x] > 0), t[passed]), [A])", "0.0%"),
+                measure("Pass rows", "DIVIDE([A], COUNTROWS(t))", "0.0%"),
+                measure("Pass %", "DIVIDE([Pass], CALCULATE([Pass], ALL(t)))", "0.0%"),
+                measure("A over B", "DIVIDE([A], [B])", "0.0%"),
+            ]})
+
+        def paired(name):
+            return bool(list(column_pairs(table(column("A"), column(name)), model)))
+
+        for name in ("A % ToDate", "A best", "A to last day"):
+            self.assertTrue(paired(name), name)
+        # These have data of their own next to the measure before them: metrics in their own right.
+        for name in ("Pass", "Pass X", "Pass rows", "Pass %", "A over B"):
+            self.assertFalse(paired(name), name)
+        self.assertTrue(list(column_pairs(table(column("Pass"), column("Pass %")), model)))
+
     def test_format_keeps_other_settings_and_is_stable(self):
         units = {"properties": {"labelDisplayUnits": {"expr": {"Literal": {"Value": "1000000D"}}}},
                  "selector": {"metadata": "t.A"}}
