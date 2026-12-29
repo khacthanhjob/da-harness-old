@@ -248,7 +248,8 @@ def main() -> int:
         model: Optional[Path] = model_folder(args.report)
         if not model:
             raise ValueError("không thấy thư mục .SemanticModel của báo cáo")
-        file = config.output_dir / f"values-{args.report.stem}.json"
+        store = config.output_dir / "values"
+        file = store / f"{args.report.stem}.json"
         if args.command == "check" and not file.is_file():
             raise ValueError("chưa có số để so; chạy lệnh save trước khi sửa")
         if args.command == "known" and not args.file:
@@ -262,16 +263,17 @@ def main() -> int:
             def query(dax: str) -> List[Dict[str, Any]]:
                 return query_rows(client, dax)
 
+            store.mkdir(parents=True, exist_ok=True)
+            (store / ".gitignore").write_text("*\n", encoding="utf-8")  # real numbers do not belong in git
             if known:
                 return 1 if check_known(known, query) else 0
             if args.command == "export":
-                folder = args.to or config.output_dir / "values"
+                folder = args.to or store
                 print(f"Đã ghi số của {export(visual_rows(args.report, model, query), measures, folder)} visual vào {folder}")
                 return 0
             now = {"measures": totals(measures, query), "visuals": visual_rows(args.report, model, query)}
         now = json.loads(json.dumps(now, default=str))
         if args.command == "save":
-            file.parent.mkdir(parents=True, exist_ok=True)
             file.write_text(json.dumps(now, ensure_ascii=False), encoding="utf-8")
             for name, value in now["measures"].items():
                 if isinstance(value, dict):

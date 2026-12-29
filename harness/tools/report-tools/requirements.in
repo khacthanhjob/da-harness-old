@@ -1,0 +1,4 @@
+# Both MIT. requirements.txt is made from this file, with every version and checksum fixed:
+# uv pip compile --universal --python-version 3.10 --generate-hashes --no-header requirements.in -o requirements.txt
+pbir-utils==2.5.2
+pbi-cli-tool==3.12.0

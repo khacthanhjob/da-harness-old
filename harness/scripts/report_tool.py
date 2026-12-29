@@ -63,7 +63,7 @@ Path(sys.argv[2]).write_text(render_wireframe_html(data), encoding="utf-8")
 def install() -> None:
     if not PYTHON.is_file():
         venv.create(VENV, with_pip=True)
-    subprocess.run([str(PYTHON), "-m", "pip", "install", "--quiet", "--disable-pip-version-check", "-r",
+    subprocess.run([str(PYTHON), "-m", "pip", "install", "--quiet", "--disable-pip-version-check", "--require-hashes", "--only-binary", ":all:", "-r",
                     str(HOME / "requirements.txt")], check=True)
     if not CLI.is_file():
         npm = "npm.cmd" if os.name == "nt" else "npm"
