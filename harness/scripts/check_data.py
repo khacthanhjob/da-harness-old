@@ -8,6 +8,8 @@ Usage: python harness/scripts/check_data.py <Name.Report> [--deep] [--instance <
   D4  tables without rows
   D5  (--deep, slow on large tables) rows that are in a table more than once
 These are reminders: whether something is wrong with the data is for its owner to say.
+       python harness/scripts/check_data.py <Name.Report> --roles
+--roles: how many rows of each table every security role sees; a role that sees everything or nothing is pointed out.
 --profile: rows, and for each column how many different values, how many empty ones, smallest and largest.
 --dax prints the queries instead of running them. Exit code: 0 = nothing found, 1 = found, 2 = could not check.
 """
@@ -157,6 +159,37 @@ def print_profile(texts: Dict[Path, str], wanted: List[str], query: Optional[Cal
     return failed
 
 
+def roles_in(texts: Dict[Path, str]) -> List[str]:
+    return [line.name for text in texts.values() for line in scan(text)[0]
+            if line.kind == "role" and line.name and not line.is_ref]
+
+
+def check_roles(roles: List[str], tables: List[str], query: Callable[[str, str], List[Dict[str, Any]]]) -> int:
+    """`query`: DAX and role ("" for none) -> rows. Returns how many roles need a look."""
+    dax = "EVALUATE ROW(" + ", ".join(f'"t{i}", COUNTROWS({table_dax(t)})' for i, t in enumerate(tables)) + ")"
+
+    def counts(role: str) -> List[int]:
+        row = {k.strip("[]"): v for k, v in query(dax, role)[0].items()}
+        return [row.get(f"t{i}") or 0 for i in range(len(tables))]
+
+    everything, odd = counts(""), 0
+    for role in roles:
+        try:
+            seen = counts(role)
+        except TimeoutError:
+            raise
+        except (RuntimeError, IndexError) as error:
+            odd += 1
+            print(f"  NHẮC {role}: không thử được ({(str(error).splitlines() or [''])[0][:200]})")
+            continue
+        limited = [f"{t} {s:,}/{a:,}" for t, s, a in zip(tables, seen, everything) if s != a]
+        empty = [t for t, s, a in zip(tables, seen, everything) if a and not s]
+        odd += not limited or bool(empty)
+        note = "thấy toàn bộ dữ liệu" if not limited else ", ".join(limited)
+        print(f"  {'NHẮC' if not limited or empty else '    '} {role}: {note}" + (f"; không thấy dòng nào của {', '.join(empty)}" if empty else ""))
+    return odd
+
+
 def main() -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
@@ -164,6 +197,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("report", type=Path)
     parser.add_argument("--deep", action="store_true", help="Also look for repeated rows.")
+    parser.add_argument("--roles", action="store_true", help="Compare what the security roles see.")
     parser.add_argument("--profile", nargs="*", metavar="TABLE", help="Describe the columns instead.")
     parser.add_argument("--instance", help="Power BI Desktop window name (default: reportName).")
     parser.add_argument("--dax", action="store_true", help="Print the queries, run nothing.")
@@ -183,6 +217,12 @@ def main() -> int:
             return 0
         with PowerBIMCPClient(readonly=True, timeout=240) as client:
             connect_to_model(client, target_name=args.instance or config["reportName"], wait_seconds=15)
+            if args.roles:
+                roles = roles_in(texts)
+                if not roles:
+                    print("Model không có vai trò phân quyền nào.")
+                    return 0
+                return 1 if check_roles(roles, read_model(texts)[1], lambda dax, role: query_rows(client, dax, role)) else 0
             if args.profile is not None:
                 return 2 if print_profile(texts, args.profile, lambda dax: query_rows(client, dax)) else 0
             found, failed = run(checks, lambda dax: query_rows(client, dax))

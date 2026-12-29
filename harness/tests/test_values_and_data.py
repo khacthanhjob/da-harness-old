@@ -9,7 +9,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import check_data  # noqa: E402
-from compare_values import check_known, differing, export, read_known, report_differences, totals, users_of, visual_rows  # noqa: E402
+from check_card_values import query_rows  # noqa: E402
+from compare_values import LIMIT, check_known, differing, export, read_known, report_differences, totals, users_of, visual_rows  # noqa: E402
 from report_parts import load_parts  # noqa: E402
 from report_summary import summary, unused_columns  # noqa: E402
 from test_old_state import make_project  # noqa: E402
@@ -110,6 +111,27 @@ class CompareValuesTest(unittest.TestCase):
 
 
 class CheckDataTest(unittest.TestCase):
+    def test_every_row_is_asked_for(self):
+        class Client:
+            def call_tool(self, name, arguments):
+                self.request = arguments["request"]
+                return {"data": {"rows": []}}
+
+        client = Client()
+        query_rows(client, "EVALUATE T")
+        self.assertGreater(client.request["maxRows"], LIMIT)
+        self.assertNotIn("impersonation", client.request)
+        query_rows(client, "EVALUATE T", "Role A")
+        self.assertEqual(client.request["impersonation"], {"roles": ["Role A"]})
+
+    def test_roles(self):
+        self.assertEqual(check_data.roles_in({Path("r.tmdl"): "role 'Role A'\n\tmodelPermission: read\n"}), ["Role A"])
+        rows = {"": 9, "Part": 4, "All": 9, "None": None}
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            odd = check_data.check_roles(["Part", "All", "None"], ["T"], lambda dax, role: [{"[t0]": rows[role]}])
+        self.assertEqual(odd, 2)
+        self.assertIn("Part: T 4/9", out.getvalue())
+
     def test_profile(self):
         texts = {Path("a.tmdl"): "table T\n\n\tcolumn A\n\t\tdataType: int64\n\n\tcolumn B\n\t\tdataType: boolean\n"}
         with contextlib.redirect_stdout(io.StringIO()) as out:

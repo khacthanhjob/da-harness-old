@@ -44,6 +44,23 @@ class CheckModelTest(unittest.TestCase):
         self.assertEqual(codes(model(A="[x] / [y]")), ["M3"])
         self.assertEqual(codes(model(A="[a/b] / 1000 // x / y", B='"1/2"')), [])
 
+    def test_columns_and_tables(self):
+        link = {"fromTable": "F", "fromColumn": "k", "toTable": "D", "toColumn": "k", "isActive": True,
+                "crossFilteringBehavior": "OneDirection", "fromCardinality": "Many", "toCardinality": "One"}
+        key = {"tableName": "F", "name": "k", "dataType": "Int64", "summarizeBy": "Sum"}
+        self.assertEqual(codes(model(columns=[key], relationships=[link], A="1")), ["M19"])
+        for change, expected in (({"isHidden": True}, []), ({"summarizeBy": "None"}, []),
+                                 ({"summarizeBy": "None", "dataType": "Double"}, ["M20"])):
+            self.assertEqual(codes(model(columns=[{**key, **change}], relationships=[link], A="1")), expected)
+        month = {"tableName": "D", "name": "Month name", "dataType": "String", "sortByColumn": ""}
+        self.assertEqual(codes(model(columns=[month], A="1")), ["M22"])
+        self.assertEqual(codes(model(columns=[{**month, "sortByColumn": "No"}], A="1")), [])
+        table = {"name": "F ", "partitionDetails": [{"sourceType": "M", "expression": ""}]}
+        self.assertEqual(codes(model(tables=[table], A="1")), ["M21"])
+        self.assertEqual(codes(model(tables=[table], relationships=[{**link, "fromTable": "G"}], A="1")), ["M21", "M24"])
+        self.assertEqual(codes(model(tables=[{"name": "D"}], A="DATESYTD(D[d])")), ["M23"])
+        self.assertEqual(codes(model(tables=[{"name": "D", "dataCategory": "Time"}], A="DATESYTD(D[d])")), [])
+
     def test_formula_habits(self):
         table = {"name": "T A"}
         for formula, code in (("IFERROR(1, 2)", "M15"), ("CALCULATE(SUM(T[x]), FILTER('T A', T[y] = 1))", "M16"),

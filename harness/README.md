@@ -406,6 +406,7 @@ python harness\scripts\compare_values.py export "source\<report>.Report"   # num
 python harness\scripts\compare_values.py known "source\<report>.Report" --file known.csv   # against numbers you trust
 python harness\scripts\check_data.py "source\<report>.Report"
 python harness\scripts\check_data.py "source\<report>.Report" --profile "<table>"
+python harness\scripts\check_data.py "source\<report>.Report" --roles   # what every security role sees
 ```
 
 `compare_values.py` keeps the total of every measure and the numbers in every visual, and later lists what differs. Measures after `--expect`, and those that use them, are meant to change; anything else gives exit code 1. The filters of the report are not applied, and a refresh in between changes numbers too. `known.csv` has the columns `measure`, `filter` (empty or DAX) and `value`.
@@ -434,8 +435,11 @@ python harness\scripts\check_model.py "source\<report A>.pbix" "source\<report B
 | M9, M10 | Auto date/time tables; bidirectional or many-to-many relationships |
 | M11 | A date table with a fixed end date that has passed |
 | M12 | Number measures without a format |
-| M15–M18 | `IFERROR`; whole tables filtered in `CALCULATE`; measures that only repeat another one; `TODO` or test functions left behind |
 | M13, M14 | Inactive relationships that no formula turns on; relationships between columns of different types |
+| M15–M18 | `IFERROR`; whole tables filtered in `CALCULATE`; measures that only repeat another one; `TODO` or test functions left behind |
+| M19, M20 | Key columns that readers see and that add up; key columns with decimals |
+| M21, M22 | Names that start or end with a space; months as text without a column to sort by |
+| M23, M24 | Time comparisons without a marked date table; imported tables without a relationship |
 | K1 | Card labels not calculated from the main measure and the compared value of their row |
 | K2 | Label colors taken from something other than that difference |
 | K3 | Change in % that is not divided by the compared value |

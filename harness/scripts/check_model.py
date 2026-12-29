@@ -37,6 +37,9 @@ RE_TOKEN = re.compile(
 # Names that say which kind of same period they are.
 RE_KIND_IN_NAME = re.compile(r"YoY (?:Full|ToDate)\b", re.IGNORECASE)
 # A date column compared with a last date, inside FILTER or as its own CALCULATE filter.
+RE_MONTH = re.compile(r"month|tháng", re.IGNORECASE)
+RE_TIME = re.compile(r"\b(?:SAMEPERIODLASTYEAR|DATEADD|PARALLELPERIOD|DATES[YQM]TD|TOTAL[YQM]TD|PREVIOUS(?:YEAR|QUARTER|MONTH|DAY))\s*\(",
+                     re.IGNORECASE)
 RE_CUT_YEAR = re.compile(r"\]\s*<=?")
 
 
@@ -291,6 +294,30 @@ def check_model(model: Dict[str, Any], report: Optional[ReportRefs], today: date
             if len(ends) > 1 and max(ends) < today:
                 ended.append(f"{table['name']}: kết thúc {max(ends):%d/%m/%Y}")
     add(ERROR, "M11", "bảng ngày cố định đã hết hạn, dữ liệu sau ngày này không khớp được ngày", ended)
+    ends = {(r[f"{side}Table"].casefold(), r[f"{side}Column"].casefold()) for r in model["relationships"] for side in ("from", "to")}
+    keys = [c for c in model["columns"] if (c.get("tableName", "").casefold(), c.get("name", "").casefold()) in ends]
+    add(WARN, "M19", "cột khoá là số, đang hiện và tự cộng: kéo vào báo cáo sẽ ra tổng vô nghĩa", [
+        f"{c['tableName']}[{c['name']}]" for c in keys
+        if c.get("dataType") in ("Int64", "Double", "Decimal") and not c.get("isHidden") and c.get("summarizeBy") not in (None, "None")])
+    add(WARN, "M20", "cột khoá là số lẻ (Double): giá trị gần bằng nhau có thể không khớp", [
+        f"{c['tableName']}[{c['name']}]" for c in keys if c.get("dataType") == "Double"])
+    add(WARN, "M21", "tên có dấu cách ở đầu hoặc cuối, rất dễ gõ sai trong công thức", [
+        f'"{x["name"]}"' for kind in ("tables", "columns", "measures") for x in model[kind] if x["name"] != x["name"].strip()])
+    add(WARN, "M22", "cột tháng dạng chữ chưa chọn cột để sắp xếp nên sẽ xếp theo bảng chữ cái", [
+        f"{c['tableName']}[{c['name']}]" for c in model["columns"]
+        if c.get("dataType") == "String" and c.get("sortByColumn") == "" and RE_MONTH.search(c["name"])
+        and not c["tableName"].startswith(("LocalDateTable_", "DateTableTemplate_"))])
+    marked = any(t.get("dataCategory") == "Time" and not t["name"].startswith(("LocalDateTable_", "DateTableTemplate_"))
+                 for t in model["tables"])
+    if model["tables"] and not marked:
+        add(WARN, "M23", "có công thức so sánh theo thời gian nhưng chưa bảng nào được đánh dấu là bảng ngày", [
+            n for n, e in measures.items() if RE_TIME.search(clean(e, names=False))])
+    linked = {table for table, _ in ends}
+    add(WARN, "M24", "bảng dữ liệu không nối với bảng nào nên bộ lọc không tác động tới nó", [
+        t["name"] for t in model["tables"]
+        if linked and t["name"].casefold() not in linked and not t.get("isHidden")
+        and any(p.get("sourceType") == "M" for p in t.get("partitionDetails", []))
+        and not any(m.get("tableName") == t["name"] for m in model["measures"])])
     plain = {n: clean(e, names=False) for n, e in measures.items()}
     add(WARN, "M15", "IFERROR hoặc ISERROR che mất lỗi và làm chậm, nên dùng DIVIDE hoặc kiểm tra trước", [
         n for n, e in plain.items() if re.search(r"\b(?:IFERROR|ISERROR)\s*\(", e, re.IGNORECASE)])
@@ -300,7 +327,9 @@ def check_model(model: Dict[str, Any], report: Optional[ReportRefs], today: date
         n for n, c in codes.items() if any((a or b).casefold() in tables for a, b in whole.findall(c))])
     alias = re.compile(r"\s*\[[^\]]+\]\s*")
     add(WARN, "M17", "measure chỉ gọi lại đúng một measure khác", [
-        f"{n} = {c.strip()}" for n, c in codes.items() if alias.fullmatch(c)])
+        # With a format of its own it is there for that reason, as the measures of cards are.
+        f"{m['name']} = {codes[m['name']].strip()}" for m in model["measures"]
+        if alias.fullmatch(codes[m["name"]]) and not m.get("formatStringExpression")])
     add(WARN, "M18", "còn ghi chú TODO hoặc hàm thử EVALUATEANDLOG", [
         n for n, e in measures.items() if re.search(r"(?://|--|/\*).*\b(?:TODO|FIXME)\b|\bEVALUATEANDLOG\s*\(", e, re.IGNORECASE)])
     return sorted(found, key=lambda f: f[0] != ERROR)

@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any, Dict, List
 
 COLUMN_CALCULATED, COLUMN_ROW_NUMBER = 2, 3
+SUMMARIZE_NONE = 2
 PARTITION_SOURCES = {2: "Calculated", 4: "M"}
 DATA_TYPES = {2: "String", 6: "Int64", 8: "Double", 9: "DateTime", 10: "Decimal", 11: "Boolean", 17: "Binary"}
 CARDINALITY = {1: "One", 2: "Many"}
@@ -20,8 +21,10 @@ PARTITIONS = "SELECT TableID, Type, QueryDefinition FROM [Partition] ORDER BY ID
 COLUMNS = """
 SELECT t.Name AS tableName, COALESCE(c.ExplicitName, c.InferredName) AS name, c.Type AS type,
        COALESCE(NULLIF(c.ExplicitDataType, 1), c.InferredDataType) AS dataType,
-       c.IsHidden AS isHidden, c.IsKey AS isKey, c.Expression AS expression, c.FormatString AS formatString
-FROM [Column] c JOIN [Table] t ON t.ID = c.TableID ORDER BY c.ID"""
+       c.IsHidden AS isHidden, c.IsKey AS isKey, c.Expression AS expression, c.FormatString AS formatString,
+       c.SummarizeBy AS summarizeBy, COALESCE(s.ExplicitName, s.InferredName) AS sortByColumn
+FROM [Column] c JOIN [Table] t ON t.ID = c.TableID
+LEFT JOIN [Column] s ON s.ID = c.SortByColumnID ORDER BY c.ID"""
 MEASURES = """
 SELECT t.Name AS tableName, m.Name AS name, m.Expression AS expression, m.Description AS description,
        m.FormatString AS formatString, m.IsHidden AS isHidden, m.DisplayFolder AS displayFolder, m.ID AS id
@@ -83,6 +86,8 @@ def read_pbix(path: Path) -> Dict[str, Any]:
             "isCalculated": c["type"] == COLUMN_CALCULATED,
             "expression": c["expression"] or "",
             "formatString": c["formatString"] or "",
+            "summarizeBy": "None" if c["summarizeBy"] == SUMMARIZE_NONE else "",
+            "sortByColumn": c["sortByColumn"] or "",
         }
         for c in rows(COLUMNS)
         if c["type"] != COLUMN_ROW_NUMBER and c["tableName"] in known

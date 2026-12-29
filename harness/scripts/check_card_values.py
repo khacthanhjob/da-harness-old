@@ -187,8 +187,12 @@ def date_ranges(last: date) -> Dict[str, Tuple[date, date]]:
     }
 
 
-def query_rows(client: PowerBIMCPClient, query: str) -> List[Values]:
-    request = {"operation": "Execute", "resultMode": "Inline", "query": query}
+def query_rows(client: PowerBIMCPClient, query: str, role: str = "") -> List[Values]:
+    """All rows, as somebody with this security role sees them if one is given."""
+    # Without maxRows the server stops at 1000 rows and does not say so in the rows themselves.
+    request: Dict[str, Any] = {"operation": "Execute", "resultMode": "Inline", "query": query, "maxRows": 100000}
+    if role:
+        request["impersonation"] = {"roles": [role]}
     result = client.call_tool("dax_query_operations", {"request": request})
     if not isinstance(result, dict) or "rows" not in (result.get("data") or {}):
         raise RuntimeError(f"không đọc được kết quả truy vấn: {str(result)[:300]}")
