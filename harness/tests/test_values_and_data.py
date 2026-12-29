@@ -1,0 +1,97 @@
+import contextlib
+import io
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import check_data  # noqa: E402
+from compare_values import differing, report_differences, totals, users_of, visual_rows  # noqa: E402
+from report_parts import load_parts  # noqa: E402
+from report_summary import summary  # noqa: E402
+from test_old_state import make_project  # noqa: E402
+
+RELATIONS = """relationship r1
+\tfromColumn: 'Table A'.Day
+\ttoColumn: Date.Day
+
+relationship r2
+\tfromColumn: 'Table A'.Day
+\ttoColumn: LocalDateTable_1.Date
+"""
+
+
+class CompareValuesTest(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.report = make_project(Path(folder.name).resolve())
+        self.model = self.report.with_name("A.SemanticModel")
+
+    def test_one_bad_measure_does_not_hide_the_others(self):
+        def query(dax):
+            if "[Bad]" in dax:
+                raise RuntimeError("wrong")
+            return [{"[v0]": 5}]
+
+        self.assertEqual(totals(["Good", "Bad"], query), {"Good": 5, "Bad": {"error": "wrong"}})
+
+    def test_visuals_with_the_same_query_are_asked_once(self):
+        found = visual_rows(self.report, self.model, lambda dax: [{"[v0]": 1}])
+        self.assertEqual(len(found), 1)
+
+    def test_differences(self):
+        rows = [{"T[c]": "a", "[v0]": 1.0, "[v1]": 2}, {"T[c]": "b", "[v0]": 1, "[v1]": 3}]
+        self.assertEqual(differing(rows, [rows[1], {**rows[0], "[v0]": 1.0 + 1e-13}]), set())
+        self.assertEqual(differing(rows, [rows[0], {**rows[1], "[v1]": 4}]), {"v1"})
+        self.assertEqual(differing(rows, rows[:1]), {"rows"})
+
+    def test_expected_measures_include_those_that_use_them(self):
+        self.assertEqual(users_of({"measure a"}, self.model), {"measure a", "measure b"})
+        with self.assertRaises(ValueError):
+            users_of({"measure z"}, self.model)
+
+    def test_only_unexpected_differences_count(self):
+        dax = 'EVALUATE ROW("v0", [Measure A])'
+        old = {"measures": {"Measure A": 1, "Measure B": 2}, "visuals": {dax: {"place": "x", "rows": [{"[v0]": 1}]}}}
+        new = {"measures": {"Measure A": 3, "Measure B": 4}, "visuals": {dax: {"place": "x", "rows": [{"[v0]": 3}]}}}
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(report_differences(old, old, set()), 0)
+            self.assertEqual(report_differences(old, new, {"measure a"}), 1)
+            self.assertEqual(report_differences(old, new, set()), 3)
+
+    def test_summary(self):
+        lines = summary(load_parts(self.report))
+        self.assertIn("## Page A (2 visual)", lines[0])
+        self.assertIn("Table A.Measure A", lines[1])
+        self.assertEqual(summary(load_parts(self.report), field="Column Z"), [])
+
+
+class CheckDataTest(unittest.TestCase):
+    def checks(self, deep=False):
+        texts = {Path("relationships.tmdl"): RELATIONS, Path("Date.tmdl"): "table Date\n\n\tcolumn Day\n\t\tdataType: dateTime\n",
+                 Path("a.tmdl"): "table 'Table A'\n\n\tcolumn Day\n\t\tdataType: dateTime\n",
+                 Path("l.tmdl"): "table LocalDateTable_1\n"}
+        return check_data.checks_of(*check_data.read_model(texts), deep)
+
+    def test_checks(self):
+        self.assertEqual([c.code for c in self.checks()], ["D1", "D2", "D3", "D4", "D4"])
+        self.assertEqual([c.code for c in self.checks(True)][-1], "D5")
+
+    def test_results(self):
+        def query(dax):
+            if "ISEMPTY" in dax:
+                return [{"[n]": None}]
+            if "DATEDIFF" in dax:
+                raise RuntimeError("wrong")
+            return [{"[n]": 2, "[example]": "x, y"}] if "EXCEPT" in dax else [{"[n]": 0}]
+
+        found, failed = check_data.run(self.checks(), query)
+        self.assertEqual(found, ["D1 Table A[Day] -> Date[Day]: 2 giá trị không có ở bảng bên kia, ví dụ x, y"])
+        self.assertEqual(len(failed), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

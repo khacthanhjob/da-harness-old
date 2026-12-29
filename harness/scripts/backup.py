@@ -63,6 +63,24 @@ class Backup:
         except ValueError:  # another drive
             return path.resolve().as_posix()
 
+    @classmethod
+    def resume(cls, tool: str, config: ProjectConfig, session: str) -> "Backup":
+        """The backup that an earlier run made for the same session, or a new one."""
+        backup = cls(tool, config)
+        backup.manifest["session"] = session
+        for name, manifest in read_backups(backup.store).items():
+            if manifest.get("session") == session and not manifest["restored"]:
+                backup.folder, backup.manifest = backup.store / name, manifest
+                break
+        return backup
+
+    def note_change(self, path: Path) -> None:
+        """Remember what somebody else wrote to a file that was kept before."""
+        entry = self.manifest["files"].get(self.name_of(path))
+        if entry:
+            entry["after"] = digest(path)
+            self._save()
+
     def _start(self) -> Path:
         self.store.mkdir(parents=True, exist_ok=True)
         (self.store / ".gitignore").write_text("*\n", encoding="utf-8")
@@ -118,6 +136,15 @@ class Backup:
             return ""
         prune(self.store)
         return f"Đã sao lưu bản cũ. Hoàn tác: python harness/scripts/backup.py restore {self.folder.name} --apply"
+
+
+def drop_empty(folder: Path) -> None:
+    """Remove a folder left empty, and inside a report the empty ones above it: they would look like a broken page."""
+    while folder.is_dir() and not any(folder.iterdir()):
+        folder.rmdir()
+        folder = folder.parent
+        if not any(p.suffix in (".Report", ".SemanticModel") for p in folder.parents):
+            break
 
 
 def write_file(path: Path, content: str, backup: Optional[Backup] = None) -> None:
@@ -188,8 +215,7 @@ class Restore:
         for path, content in self.changes.items():
             if content is None:
                 backup.delete(path)
-                if path.parent.is_dir() and not any(path.parent.iterdir()):
-                    path.parent.rmdir()
+                drop_empty(path.parent)
             else:
                 backup.write(path, content)
         self.manifest["restored"] = True

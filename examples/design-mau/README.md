@@ -21,7 +21,7 @@ Chạy từ thư mục này để script đọc đúng `harness.json`. File chư
 1. Áp dụng thay đổi vào `source/Design mẫu.Report` bằng script của harness. Cái mới thì dựng trên trang **Thử nghiệm** trước.
 2. `python ..\..\harness\scripts\desktop_bridge.py reload "source\Design mẫu.Report" --discard-unsaved`. Riêng file mẫu này được phép bỏ thay đổi chưa lưu; ai sửa tay trong Power BI thì nhấn Ctrl+S trước. Đổi model thì thêm `--model`.
 3. `python ..\..\harness\scripts\desktop_bridge.py screenshot "source\Design mẫu.Report" .work\shots`, xem tận mắt cả năm trang.
-4. `python ..\..\harness\scripts\check_report_design.py "source\Design mẫu.Report"` , `check_card_values.py` và `check_empty_space.py` phải không còn lỗi hay nhắc.
+4. `python ..\..\harness\scripts\check_report_design.py "source\Design mẫu.Report"`, `check_structure.py`, `check_card_values.py` và `check_empty_space.py` phải không còn lỗi hay nhắc.
 5. Quy tắc mới có hình thức mới thì thêm mẫu vào trang phù hợp, rồi dọn trang Thử nghiệm.
 
 `.work/semantic_model.json` không nằm trong git. Tạo lại khi file đang mở: `python ..\..\harness\scripts\extract_model.py --output .work\semantic_model.json`.

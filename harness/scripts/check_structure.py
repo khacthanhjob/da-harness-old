@@ -1,0 +1,267 @@
+"""Check that the files of a .pbip project are built the way Power BI Desktop expects, before it opens them (read-only).
+
+Usage: python harness/scripts/check_structure.py <Name.Report> [--since <commit | backup id | latest>] [--all]
+
+Report: Microsoft's own validator (visual types, field roles, formatting names, official schemas) when it is installed:
+  npm ci --prefix harness/tools/pbir-validator --ignore-scripts
+It needs Node.js 20 and, for the schemas, a connection to developer.microsoft.com. Without it only the basics are checked.
+Model (TMDL):
+  T1  a table, or a name within one table, or a measure name, that exists twice
+  T2  a formula or relationship that names a table, column or measure the model does not have
+  T3  a password or token written in a query. The value is never printed
+Microsoft's validator also objects to things that work in Desktop. That is why only problems that are new since the
+last commit count; --since compares with something else, --all shows everything. A report outside git: everything.
+Exit code: 0 = no new errors, 1 = new errors, 2 = could not check.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+from collections import Counter
+from pathlib import Path
+from typing import Any, Dict, Iterator, List, NamedTuple, Optional, Tuple
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from check_model import ERROR, WARN  # noqa: E402
+from old_state import is_committed, old_report  # noqa: E402
+from project_config import HARNESS_DIR, ConfigError, load_config  # noqa: E402
+from tmdl import DAX, M, NAME, Names, model_folder, names_in, read_dax, read_folder, scan, unquote  # noqa: E402
+
+CLI = HARNESS_DIR / "tools/pbir-validator/node_modules/@microsoft/powerbi-report-authoring-cli/dist/cli.js"
+INSTALL = "npm ci --prefix harness/tools/pbir-validator --ignore-scripts"
+BASIC = "BASIC"  # also found by Microsoft's tool
+UNREACHABLE = "PBIR_SCHEMA_UNREACHABLE"
+# Names that DAX functions give to columns by themselves: GENERATESERIES, CALENDAR, { ... }, ROW.
+MADE_BY_DAX = re.compile(r"value\d*|date|@.*", re.IGNORECASE)
+SECRET = re.compile(
+    r"""(?i)(?:\b(?:password|pwd|passwd|client_?secret|api_?key|access_?token|accountkey|sharedaccesskey)\b\s*"?\]?\s*=\s*"?"""
+    r"""(?P<value>[^\s"&;,\])]{6,})|\bbearer\s+(?P<token>[A-Za-z0-9._~+/-]{16,}))""")
+
+
+class Problem(NamedTuple):
+    level: str
+    code: str
+    file: str  # relative to the folder above the report
+    message: str
+
+
+def run_cli(*args: str, timeout: float = 60) -> Optional[Dict[str, Any]]:
+    """The `data` of Microsoft's tool; None if it is not installed."""
+    node = shutil.which("node")
+    if not node or not CLI.is_file():
+        return None
+    # Node does not use the proxy of the system by itself.
+    done = subprocess.run([node, str(CLI), *args], capture_output=True, timeout=timeout,
+                          env={"NODE_USE_ENV_PROXY": "1", **os.environ})
+    try:
+        answer = json.loads(done.stdout or done.stderr)
+    except ValueError as error:
+        raise RuntimeError(f"công cụ của Microsoft báo lỗi: {done.stderr.decode('utf-8', 'replace')[:300]}") from error
+    if "data" not in answer:
+        raise RuntimeError(f"công cụ của Microsoft báo lỗi: {json.dumps(answer, ensure_ascii=False)[:300]}")
+    return answer["data"]
+
+
+def short(path: Path, base: Path) -> str:
+    return path.relative_to(base).as_posix() if path.is_relative_to(base) else str(path)
+
+
+def microsoft_problems(report: Path) -> Optional[List[Problem]]:
+    data = run_cli("validate", str(report))
+    if data is None:
+        return None
+    base = report.parent
+    found = []
+    for code, group in data.get("diagnostics", {}).items():
+        level = ERROR if group["severity"] == "error" else WARN
+        for item in group["items"]:
+            file = item.get("file") or ""
+            message = item["message"].replace(f": {file}", "") if file else item["message"]
+            found.append(Problem(level, code, short(Path(file), base) if file else "", message.replace(str(base) + os.sep, "")))
+    return found
+
+
+def basic_problems(report: Path) -> List[Problem]:
+    """What can be seen without Microsoft's tool."""
+    base, found = report.parent, []
+
+    def add(path: Path, message: str, code: str = BASIC) -> None:
+        found.append(Problem(ERROR, code, short(path, base), message))
+
+    contents: Dict[Path, Any] = {}
+    for path in sorted([*report.rglob("*.json"), *report.glob("*.pbir")]):
+        if ".pbi" in path.relative_to(report).parts:
+            continue
+        try:
+            contents[path] = json.loads(path.read_text(encoding="utf-8-sig"))
+        except ValueError as error:
+            add(path, f"không phải JSON hợp lệ: {error}", "JSON")
+    pages = report / "definition" / "pages"
+    known = set()
+    for folder in sorted(p for p in pages.glob("*") if any(p.rglob("*.json"))):
+        if not re.fullmatch(r"[\w-]{1,50}", folder.name):
+            add(folder, "tên thư mục trang chỉ được có chữ, số, _ và -; Power BI sẽ lờ trang này đi", "NAME")
+        page = contents.get(folder / "page.json")
+        if page is None:
+            if not (folder / "page.json").is_file():
+                add(folder, "thư mục trang không có page.json")
+            continue
+        known.add(page.get("name"))
+        names: Counter[str] = Counter()
+        for path in sorted(folder.glob("visuals/*/visual.json")):
+            item = contents.get(path)
+            if item is None:
+                continue
+            names[item.get("name")] += 1
+            if names[item.get("name")] == 2:
+                add(path, f"hai visual cùng tên {item.get('name')}")
+            position = item.get("position")
+            if not isinstance(position, dict) or not all(
+                    isinstance(position.get(k), (int, float)) for k in ("x", "y", "width", "height")):
+                add(path, "thiếu vị trí hoặc kích thước")
+    order = contents.get(pages / "pages.json", {})
+    for name in order.get("pageOrder", []):
+        if name not in known:
+            add(pages / "pages.json", f"thứ tự trang nhắc tới trang không có: {name}")
+    return found
+
+
+def missing_names(text: str, names: Names) -> Iterator[str]:
+    """Tables, columns and measures of a DAX formula that the model does not have."""
+    everything = {n for t in names.values() for n in (*t.columns, *t.measures)}
+    dax = read_dax(text, set(names))
+    for item in dax.names:
+        name = item.name.casefold()
+        if item.kind == "table":
+            if name not in names:
+                yield f"không có bảng '{item.name}'"
+        elif text[item.start - 1:item.start] == ".":
+            continue  # a level of an automatic date table
+        elif item.table is not None:
+            table = names.get(item.table.casefold())
+            # A measure may be written with the name of any table in front.
+            if table and name not in table.columns and not any(name in t.measures for t in names.values()):
+                yield f"không có {item.table}[{item.name}]"
+        elif name not in everything and name not in dax.literals and not MADE_BY_DAX.fullmatch(name):
+            yield f"không có [{item.name}]"
+
+
+def model_problems(model: Path, base: Path) -> List[Problem]:
+    texts = read_folder(model)
+    names, found = names_in(texts), []
+    seen: Dict[Tuple[str, ...], str] = {}
+    for path, text in texts.items():
+        file = short(path, base)
+        if path.parent.name == "cultures":
+            continue
+        lines, formulas = scan(text)
+        for line in lines:
+            if line.is_ref:
+                continue
+            if line.name and line.kind in ("table", "measure", "column"):
+                # Measures share one list of names in the whole model, and one with the columns of their table.
+                keys = [("table", line.name)] if line.kind == "table" else [(line.table, line.name)]
+                if line.kind == "measure":
+                    keys.append(("measure", line.name))
+                if any(tuple(k.casefold() for k in key) in seen for key in keys):
+                    found.append(Problem(ERROR, "T1", file, f"{line.kind} {line.name} bị trùng tên"))
+                seen.update({tuple(k.casefold() for k in key): line.name for key in keys})
+            elif line.kind in ("fromColumn", "toColumn"):
+                match = re.fullmatch(rf"(?P<table>{NAME})\.(?P<column>.+)", text[line.start:line.end].strip())
+                table = names.get(unquote(match["table"]).casefold()) if match else None
+                if match and (table is None or unquote(match["column"]).casefold() not in table.columns):
+                    found.append(Problem(ERROR, "T2", file, f"quan hệ dùng cột không có: {match.group()}"))
+        for formula in formulas:
+            body = text[formula.start:formula.end]
+            if formula.language == DAX:
+                for problem in dict.fromkeys(missing_names(body, names)):
+                    found.append(Problem(ERROR, "T2", file, f"{formula.owner}: {problem}"))
+            elif formula.language == M and SECRET.search(body):
+                found.append(Problem(ERROR, "T3", file, f"{formula.owner}: có vẻ chứa mật khẩu hoặc mã truy cập viết thẳng trong truy vấn"))
+    return found
+
+
+def problems_of(report: Path, with_model: bool = True, with_report: bool = True) -> Tuple[List[Problem], bool]:
+    """All problems, and whether Microsoft's validator was used."""
+    report = report.resolve()
+    found = basic_problems(report) if with_report else []
+    broken = any(p.code == "JSON" for p in found)  # then theirs would only repeat it
+    theirs = microsoft_problems(report) if with_report and not broken else []
+    if theirs is not None and not broken:
+        found = [p for p in found if p.code != BASIC]  # theirs would only repeat it
+    model = model_folder(report) if with_model else None
+    if model:
+        found += model_problems(model, report.parent)
+    return found + (theirs or []), theirs is not None
+
+
+def new_problems(before: List[Problem], after: List[Problem]) -> List[Problem]:
+    """A property that the report already has elsewhere works in Desktop, so it is no news in one more visual."""
+    def unread(problems: List[Problem]) -> set:
+        return {url for p in problems if p.code == UNREACHABLE for url in re.findall(r'https://[^\s"]+', p.message)}
+
+    if unread(before) - unread(after):
+        # A schema that could only be fetched the second time: its errors may be old ones.
+        after = [p for p in after if p.code != "PBIR_SCHEMA_VALIDATION_ERROR"]
+    left = Counter(before)
+    usual = {(p.code, p.message) for p in before
+             if p.level == WARN or p.code == "PBIR_SCHEMA_VALIDATION_ERROR" or p.code.startswith("PBIR_FORMATTING")}
+    found = []
+    for problem in after:
+        if left[problem]:
+            left[problem] -= 1
+        elif problem.code != UNREACHABLE and (problem.code, problem.message) not in usual:
+            found.append(problem)
+    return found
+
+
+def print_problems(problems: List[Problem], show_all: bool) -> None:
+    groups: Dict[Tuple[str, str], List[Problem]] = {}
+    for problem in sorted(problems, key=lambda p: p.level != ERROR):
+        groups.setdefault((problem.level, problem.code), []).append(problem)
+    for (level, code), items in groups.items():
+        print(f"  {level:<4} {code} ({len(items)})")
+        for item in items if show_all else items[:5]:
+            print(f"         - {item.message}\n           {item.file}")
+        if not show_all and len(items) > 5:
+            print(f"         ... và {len(items) - 5} mục nữa (thêm --all để xem hết)")
+
+
+def main() -> int:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+        sys.stderr.reconfigure(encoding="utf-8")
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("report", type=Path)
+    parser.add_argument("--since", help="A git commit, a backup id, or latest = the newest backup. Default: the last commit.")
+    parser.add_argument("--all", action="store_true", help="Every problem, also the ones that were there before.")
+    args = parser.parse_args()
+    try:
+        config = load_config()
+        if not (args.report / "definition").is_dir():
+            raise ValueError("cần thư mục .Report định dạng PBIR; file .pbix thì lưu thành .pbip trước")
+        problems, complete = problems_of(args.report)
+        since = args.since or ("HEAD" if not args.all and is_committed(args.report) else None)
+        if since:
+            with old_report(args.report, since, config) as old:
+                problems = new_problems(problems_of(old)[0], problems)
+    except (OSError, ConfigError, ValueError, KeyError, RuntimeError, subprocess.TimeoutExpired) as error:
+        print(f"Không kiểm tra được: {error}", file=sys.stderr)
+        return 2
+    print_problems([p for p in problems if p.code != UNREACHABLE], args.all)
+    if not complete:
+        print(f"  NHẮC chưa cài công cụ kiểm tra của Microsoft nên mới kiểm tra phần cơ bản: {INSTALL}")
+    elif any(p.code == UNREACHABLE for p in problems):
+        print("  NHẮC không tải được một số schema của Microsoft nên phần đó chưa được kiểm tra")
+    errors = sum(p.level == ERROR for p in problems)
+    print(f"Tổng: {errors} lỗi cấu trúc" + (f" mới so với {since}" if since else ""))
+    return 1 if errors else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

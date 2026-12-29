@@ -3,7 +3,7 @@
 Usage: python harness/init_project.py <project folder> [--report-name "<report>"]
 
 `harness/` in the project is created or refreshed. The project's own files
-(harness.json, CLAUDE.md, other MCP servers in .mcp.json) are never overwritten,
+(harness.json, CLAUDE.md, other MCP servers in .mcp.json, other hooks in .claude/settings.json) are never overwritten,
 and nothing is deleted.
 """
 from __future__ import annotations
@@ -32,6 +32,21 @@ def merge_mcp(path: Path) -> str:
     return "updated" if existed else "created"
 
 
+def merge_hooks(path: Path) -> str:
+    """Let Claude Code run hooks/edit_check.py around its own edits, next to whatever hooks are already there."""
+    ours = json.loads((TEMPLATES / "settings.json").read_text(encoding="utf-8"))["hooks"]
+    current = json.loads(path.read_text(encoding="utf-8-sig")) if path.exists() else {}
+    if "edit_check.py" in json.dumps(current):
+        return "kept"
+    hooks = current.setdefault("hooks", {})
+    for event, entries in ours.items():
+        hooks.setdefault(event, []).extend(entries)
+    existed = path.exists()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(current, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    return "updated" if existed else "created"
+
+
 def install(target: Path, report_name: str = "") -> dict[str, str]:
     target = target.resolve()
     destination = target / "harness"
@@ -43,12 +58,13 @@ def install(target: Path, report_name: str = "") -> dict[str, str]:
 
     # First, so that an invalid .mcp.json stops the run before anything is copied.
     results = {".mcp.json": merge_mcp(target / ".mcp.json")}
+    results[".claude/settings.json"] = merge_hooks(target / ".claude" / "settings.json")
     results["harness/"] = "updated" if destination.exists() else "created"
     shutil.copytree(
         HARNESS_DIR,
         destination,
         dirs_exist_ok=True,
-        ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "node_modules"),
+        ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "node_modules", ".venv"),
     )
 
     config = target / "harness.json"

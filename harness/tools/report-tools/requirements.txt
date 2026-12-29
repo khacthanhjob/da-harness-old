@@ -1,0 +1,3 @@
+# Both MIT. Installed into their own environment by report_tool.py install.
+pbir-utils==2.5.2
+pbi-cli-tool==3.12.0

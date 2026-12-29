@@ -122,10 +122,14 @@ class InstallTest(unittest.TestCase):
             servers = json.loads((target / ".mcp.json").read_text())["mcpServers"]
             self.assertEqual(set(servers), {"other", "powerbi-modeling-mcp"})
 
+            settings = json.loads((target / ".claude/settings.json").read_text())
+            self.assertEqual({e: len(h) for e, h in settings["hooks"].items()}, {"PreToolUse": 1, "PostToolUse": 1})
+
             (target / "harness.json").write_text('{"reportName": "Changed"}')
             (target / "harness/design/mine.json").write_text("{}")
             install(target, "Kho")
             self.assertEqual(load_config(target)["reportName"], "Changed")
+            self.assertEqual(json.loads((target / ".claude/settings.json").read_text()), settings)
             self.assertEqual((target / "CLAUDE.md").read_text(), "mine")
             self.assertTrue((target / "harness/design/mine.json").is_file())
 

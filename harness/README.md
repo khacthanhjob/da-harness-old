@@ -14,14 +14,16 @@ Then, in the project folder:
 
 ```powershell
 pip install -r harness\requirements.txt
+python harness\scripts\report_tool.py install   # optional: tools of others for editing and checking reports; needs Node.js 20
 ```
 
-This creates `harness/`, `harness.json`, `.mcp.json`, `CLAUDE.md` and `source/`. Run the same command again to update `harness/`: your `harness.json`, `CLAUDE.md` and other MCP servers are kept, but edits made to the harness's own files are overwritten.
+This creates `harness/`, `harness.json`, `.mcp.json`, `.claude/settings.json`, `CLAUDE.md` and `source/`. Run the same command again to update `harness/`: your `harness.json`, `CLAUDE.md`, other MCP servers and other hooks are kept, but edits made to the harness's own files are overwritten.
 
 ```text
 <project>\
 ├── harness.json        # Settings for this report
 ├── .mcp.json           # Registers powerbi-modeling-mcp in Claude Code
+├── .claude\            # settings.json: checks and backs up what Claude edits
 ├── CLAUDE.md           # Rules for Claude
 ├── source\             # .pbix / .pbip files
 ├── output\             # Generated model JSON, graphs, plans
@@ -335,6 +337,70 @@ R is `LỖI`, S and U are `NHẮC`. "Unused" only means nothing in this report u
 ```powershell
 python harness\scripts\time_visuals.py "source\<report>.Report" --page "<page>"
 ```
+
+---
+
+## Reading, Editing and Checking a Report
+
+For a `.pbip` project with a PBIR report; `report_summary.py` also reads a `.pbix`.
+
+```powershell
+python harness\scripts\report_summary.py "source\<report>.Report" --page "<page>"    # what is on it, a line per visual
+python harness\scripts\report_summary.py "source\<report>.Report" --field "Measure A" # where a field is used
+python harness\scripts\what_changed.py "source\<report>.Report"                      # since the last commit, in words
+python harness\scripts\check_structure.py "source\<report>.Report"                   # new structure errors since the last commit
+```
+
+`check_structure.py` runs Microsoft's report validator, and checks the TMDL files itself: names that exist twice (T1), formulas and relationships that name something missing (T2), passwords written in a query (T3). The validator also objects to things that work in Desktop, so only problems that are new since the last commit count; `--all` shows the rest.
+
+### Editing with `report_tool.py`
+
+It lets the tools below work on a copy of the project. Then it shows what changed, checks links and structure, and with `--apply` backs up and writes the result. Nothing is written if something would break.
+
+```powershell
+python harness\scripts\report_tool.py "source\<report>.Report" --apply edit copy-page "Page A" "Page B"
+python harness\scripts\report_tool.py "source\<report>.Report" pbi visual add --page "Page A" --type line_chart -n chart1 --x 24 --y 200 --width 600 --height 300 then pbi visual bind chart1 --page "Page A" --category "Date[Day]" --value "Table A[Measure A]"
+```
+
+`then` joins steps that only make sense together. `<command> --help` shows the options.
+
+| To do | Command |
+| --- | --- |
+| Copy or rename a page, copy a visual to another page | `edit copy-page`, `rename-page`, `copy-visual` |
+| Show another measure or column in one visual, a page or the whole report | `edit swap-field` |
+| Add, fill, move, resize or delete visuals, one or all of a type | `pbi visual add`, `bind`, `update`, `delete`, `bulk-bind`, `bulk-update`, `bulk-delete`, `where` |
+| Calculations inside a visual | `pbi visual calc-add`, `calc-list`, `calc-delete` |
+| Filters: fixed values, top N, last N days or months | `pbi filters add-categorical`, `add-topn`, `add-relative-date`, `remove` |
+| Clear chosen values from filters and slicers | `pbir-utils clear-filters` |
+| Bookmarks that show and hide visuals | `pbi bookmarks add`, `set-visibility`, `delete` |
+| Colors that follow the data | `pbi format` |
+| Add, hide, show or delete pages; their order; the first page | `pbi report add-page`, `set-visibility`, `delete-page`; `pbir-utils set-page-order`, `set-active-page` |
+| Stop visuals from filtering each other | `pbir-utils disable-interactions` |
+| Clean up: unused bookmarks, custom visuals and report measures, hidden visuals, empty pages, old search text | `pbir-utils sanitize --actions <action ...>` |
+| The project's own rules | `pbir-utils validate` with a `pbir-rules.yaml` |
+| Lists as CSV | `pbir-utils extract-metadata <file.csv>` with a full path |
+| Roles of a visual type, names of formatting properties | `ms catalog describe <type>`, `ms formatting search <type> <text>` |
+| See the layout without Power BI Desktop | `wireframe <file.html> --page "<page>"` |
+
+The tools are [pbi-cli](https://github.com/MinaSaad1/pbi-cli) and [pbir-utils](https://github.com/akhilannan/pbir-utils) from PyPI and Microsoft's [report authoring CLI](https://www.npmjs.com/package/@microsoft/powerbi-report-authoring-cli) from npm, all under the MIT license, in fixed versions and in their own folders under `harness/tools`. They are installed, not copied into the harness. Commands that open servers or steer Power BI Desktop are left out: `desktop_bridge.py` does that without taking the screen. For models use `powerbi-modeling-mcp`.
+
+### Checks around Claude's Own Edits
+
+`init_project.py` adds `harness/hooks/edit_check.py` to `.claude/settings.json` (from `templates/settings.json`), unless it is there already. It runs before and after every file that Claude Code edits by hand in a `.Report` or `.SemanticModel` folder. Before: the old file goes into one backup per session. After: Claude is told about structure errors that the session has added to that file. It never blocks an edit. Remove the two entries to switch it off.
+
+### Numbers and Data
+
+With the report open in Power BI Desktop:
+
+```powershell
+python harness\scripts\compare_values.py save "source\<report>.Report"     # before changing measures
+python harness\scripts\compare_values.py check "source\<report>.Report" --expect "[Measure A]"
+python harness\scripts\check_data.py "source\<report>.Report"
+```
+
+`compare_values.py` keeps the total of every measure and the numbers in every visual, and later lists what differs. Measures after `--expect`, and those that use them, are meant to change; anything else gives exit code 1. The filters of the report are not applied, and a refresh in between changes numbers too.
+
+`check_data.py` finds data that makes numbers wrong without an error: values that the other table of a relationship does not have (D1) or that are empty (D2), missing days in a date table (D3), empty tables (D4) and, with `--deep`, repeated rows (D5).
 
 ---
 

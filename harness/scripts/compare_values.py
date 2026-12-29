@@ -1,0 +1,216 @@
+"""Compare the numbers of a report before and after a change to its measures, in the open Power BI Desktop (read-only).
+
+Usage: python harness/scripts/compare_values.py save <Name.Report> [--instance <window>]
+       python harness/scripts/compare_values.py check <Name.Report> [--expect "[Measure A]" ...] [--all]
+save:  before the change: keeps the total of every measure, and the numbers of every visual.
+check: after the change has been applied: which numbers are different. --expect names measures that are meant to change;
+       measures that use them may change too.
+The filters of the report are not applied. New data also changes numbers: do not refresh between the two.
+Exit code: 0 = only expected differences, 1 = others, 2 = could not compare.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import sys
+from pathlib import Path
+from typing import Any, Callable, Dict, List, Optional, Set
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from build_measure_graph import parse_dax_references  # noqa: E402
+from check_card_values import query_rows  # noqa: E402
+from extract_model import connect_to_model  # noqa: E402
+from pbi_mcp_client import PowerBIMCPClient  # noqa: E402
+from project_config import ConfigError, load_config  # noqa: E402
+from report_parts import load_parts  # noqa: E402
+from time_visuals import MAX_ROWS, measure_dax, queries_of  # noqa: E402
+from tmdl import iter_dax, level_columns, model_folder, names_in, read_folder  # noqa: E402
+
+BATCH = 25
+LIMIT = 5000  # rows of one visual
+Query = Callable[[str], List[Dict[str, Any]]]
+
+
+def totals(names: List[str], query: Query) -> Dict[str, Any]:
+    """Measure -> its total, or {"error": ...}."""
+    found: Dict[str, Any] = {}
+    for start in range(0, len(names), BATCH):
+        batch = names[start:start + BATCH]
+        try:
+            row = query("EVALUATE ROW(" + ", ".join(f'"v{i}", {measure_dax(n)}' for i, n in enumerate(batch)) + ")")[0]
+            # Blank results may be left out of a row.
+            values = {str(k).strip("[]"): v for k, v in row.items()}
+            found.update({name: values.get(f"v{i}") for i, name in enumerate(batch)})
+        except TimeoutError:
+            raise
+        except (RuntimeError, IndexError) as error:
+            if len(batch) == 1:
+                found[batch[0]] = {"error": (str(error).splitlines() or [""])[0][:200]}
+            else:  # one measure with an error spoils the whole row
+                for name in batch:
+                    found.update(totals([name], query))
+    return found
+
+
+def visual_rows(report: Path, model: Path, query: Query) -> Dict[str, Any]:
+    """Query -> {"place", "rows"}; the query itself is the key, so a visual with other fields is not compared."""
+    parts, found = load_parts(report), {}
+    for item in queries_of(parts, level_columns(read_folder(model))):
+        if not item.dax:
+            continue
+        dax = item.dax.replace(f"TOPN({MAX_ROWS},", f"TOPN({LIMIT + 1},", 1)
+        try:
+            rows = query(dax)
+        except TimeoutError:
+            raise
+        except RuntimeError as error:
+            found[dax] = {"place": parts.place(item.visual), "error": str(error).splitlines()[0][:200]}
+            continue
+        if len(rows) <= LIMIT:  # more: which rows come back is not certain
+            found[dax] = {"place": parts.place(item.visual), "rows": rows}
+    return found
+
+
+def equal(a: Any, b: Any) -> bool:
+    if isinstance(a, (int, float)) and isinstance(b, (int, float)) and not isinstance(a, bool):
+        return math.isclose(a, b, rel_tol=1e-9, abs_tol=1e-9)
+    return a == b
+
+
+def by_group(rows: List[Dict[str, Any]]) -> Dict[str, Dict[str, Any]]:
+    """Rows by the values of their grouping columns; calculated values are named v0, v1..."""
+    def is_value(name: str) -> bool:
+        name = name.strip("[]")
+        return name[:1] == "v" and name[1:].isdigit()
+
+    return {json.dumps({k: v for k, v in row.items() if not is_value(k)}, ensure_ascii=False, sort_keys=True, default=str):
+            {k.strip("[]"): v for k, v in row.items() if is_value(k)} for row in rows}
+
+
+def differing(old: List[Dict[str, Any]], new: List[Dict[str, Any]]) -> Set[str]:
+    """Names of the values that differ; "rows" when a group is there only once."""
+    before, after = by_group(old), by_group(new)
+    found = {"rows"} if set(before) != set(after) else set()
+    for key in set(before) & set(after):
+        found |= {n for n in {*before[key], *after[key]} if not equal(before[key].get(n), after[key].get(n))}
+    return found
+
+
+def values_in(dax: str, measures: List[str]) -> Dict[str, str]:
+    """v0 -> the measure it shows."""
+    found = {}
+    for index in range(dax.count('"v')):
+        rest = dax.partition(f'"v{index}", ')[2]
+        name = next((m for m in measures if rest.startswith(measure_dax(m))), None)
+        if name:
+            found[f"v{index}"] = name
+    return found
+
+
+def users_of(expected: Set[str], model: Path) -> Set[str]:
+    """The measures themselves and all that use them, lower case."""
+    texts = read_folder(model)
+    names = {m.casefold(): m for t in names_in(texts).values() for m in t.measures.values()}
+    uses: Dict[str, Set[str]] = {}
+    for _, formula, text in iter_dax(texts):
+        kind, _, owner = formula.owner.partition(" ")
+        if kind == "measure":
+            uses.setdefault(owner.casefold(), set()).update(
+                m.casefold() for m in parse_dax_references(text, names, {}, {})["measure_refs"])
+    unknown = expected - set(names)
+    if unknown:
+        raise ValueError(f"model không có measure {', '.join(sorted(unknown))}")
+    found = set(expected)
+    while True:
+        more = {m for m, used in uses.items() if used & found} - found
+        if not more:
+            return found
+        found |= more
+
+
+def report_differences(old: Dict[str, Any], new: Dict[str, Any], expected: Set[str], show_all: bool = False) -> int:
+    """Print them. Returns the number of unexpected ones."""
+    lines, unexpected = [], 0
+    names = [*new["measures"], *(n for n in old["measures"] if n not in new["measures"])]
+    for name in names:
+        a, b = old["measures"].get(name), new["measures"].get(name)
+        if name not in old["measures"]:
+            lines.append(f"  mới       [{name}]")
+        elif name not in new["measures"]:
+            unexpected += name.casefold() not in expected
+            lines.append(f"  không còn [{name}]")
+        elif not equal(a, b):
+            known = name.casefold() in expected
+            unexpected += not known
+            lines.append(f"  {'dự kiến  ' if known else 'KHÁC     '} [{name}]: {a} -> {b}")
+    compared = skipped = 0
+    for dax, item in new["visuals"].items():
+        before = old["visuals"].get(dax)
+        if not before or "rows" not in before or "rows" not in item:
+            skipped += 1
+            if "error" in item and before and "rows" in before:
+                unexpected += 1
+                lines.append(f"  KHÁC      {item['place']}: giờ báo lỗi {item['error']}")
+            continue
+        compared += 1
+        found = differing(before["rows"], item["rows"])
+        shown = values_in(dax, names)
+        measures = sorted({shown.get(v, "một cột cộng gộp") for v in found if v != "rows"})
+        if found:
+            known = "rows" not in found and all(m.casefold() in expected for m in measures) or \
+                bool(expected & {m.casefold() for m in shown.values()}) and all(m.casefold() in expected for m in measures)
+            unexpected += not known
+            what = ", ".join(measures + (["các nhóm hiển thị"] if "rows" in found else []))
+            lines.append(f"  {'dự kiến  ' if known else 'KHÁC     '} {item['place']}: {what}")
+    for line in lines if show_all else lines[:60]:
+        print(line)
+    if not show_all and len(lines) > 60:
+        print(f"  ... và {len(lines) - 60} mục nữa (thêm --all)")
+    print(f"Đã so {len(new['measures'])} measure và {compared} visual" + (f", {skipped} visual không so được vì đã đổi trường hoặc lỗi" if skipped else "")
+          + f". Khác ngoài dự kiến: {unexpected}.")
+    return unexpected
+
+
+def main() -> int:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+        sys.stderr.reconfigure(encoding="utf-8")
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("command", choices=["save", "check"])
+    parser.add_argument("report", type=Path)
+    parser.add_argument("--expect", nargs="+", default=[], metavar="MEASURE")
+    parser.add_argument("--instance", help="Power BI Desktop window name (default: reportName).")
+    parser.add_argument("--all", action="store_true")
+    args = parser.parse_args()
+    try:
+        config = load_config()
+        model: Optional[Path] = model_folder(args.report)
+        if not model:
+            raise ValueError("không thấy thư mục .SemanticModel của báo cáo")
+        file = config.output_dir / f"values-{args.report.stem}.json"
+        if args.command == "check" and not file.is_file():
+            raise ValueError("chưa có số để so; chạy lệnh save trước khi sửa")
+        expected = users_of({m.strip().strip("[]").casefold() for m in args.expect}, model) if args.expect else set()
+        measures = sorted(m for t in names_in(read_folder(model)).values() for m in t.measures.values())
+        with PowerBIMCPClient(readonly=True, timeout=240) as client:
+            connect_to_model(client, target_name=args.instance or config["reportName"], wait_seconds=15)
+
+            def query(dax: str) -> List[Dict[str, Any]]:
+                return query_rows(client, dax)
+
+            now = {"measures": totals(measures, query), "visuals": visual_rows(args.report, model, query)}
+        now = json.loads(json.dumps(now, default=str))
+        if args.command == "save":
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_text(json.dumps(now, ensure_ascii=False), encoding="utf-8")
+            print(f"Đã lưu số của {len(measures)} measure và {len(now['visuals'])} visual vào {file}")
+            return 0
+        return 1 if report_differences(json.loads(file.read_text(encoding="utf-8")), now, expected, args.all) else 0
+    except (OSError, ConfigError, ValueError, KeyError, RuntimeError) as error:
+        print(f"Không so sánh được: {error}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())
