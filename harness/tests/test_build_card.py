@@ -122,7 +122,8 @@ class CardTest(unittest.TestCase):
         model["measures"] += make_plan(model)["measures"]
         self.add(model, x=50)
         path = self.add(model)
-        self.assertEqual(json.loads(path.read_text(encoding="utf-8"))["position"]["x"], 50)
+        position = json.loads(path.read_text(encoding="utf-8"))["position"]
+        self.assertEqual((position["x"], position["tabOrder"]), (50, 0))
         used = set(load_refs(self.report).places)
         self.assertLessEqual({"# Main Metric A", "# Main Metric B", "# Compare Metric A PY", "# Change Metric B YoY ToDate",
                               "# Color Metric B Diff YoY ToDate"}, used)

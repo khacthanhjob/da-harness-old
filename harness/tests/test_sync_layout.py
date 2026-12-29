@@ -8,6 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 from check_report_design import Page, Visual, check_consistency, check_page, load_pbir  # noqa: E402
 from project_config import DEFAULTS, ProjectConfig  # noqa: E402
 from report_fonts import Text  # noqa: E402
+from backup import Backup  # noqa: E402
 from sync_layout import corner_radius, literal, register_image, snap_values, sync_corners, sync_fonts, sync_page, sync_space  # noqa: E402
 
 CONFIG = ProjectConfig({"fontFamily": "Arial"})
@@ -165,7 +166,8 @@ class SyncTest(unittest.TestCase):
         (self.report / "definition").mkdir()
         report_file = self.report / "definition/report.json"
         report_file.write_text("{}")
-        names = {register_image(self.report, image, apply) for apply in (False, True, True)}
+        backup = Backup("test", ProjectConfig(root=self.report))
+        names = {register_image(self.report, image, b) for b in (None, backup, backup)}
         self.assertEqual(len(names), 1)
         self.assertEqual(len(json.loads(report_file.read_text())["resourcePackages"][0]["items"]), 1)
         self.assertTrue((self.report / "StaticResources/RegisteredResources" / names.pop()).is_file())

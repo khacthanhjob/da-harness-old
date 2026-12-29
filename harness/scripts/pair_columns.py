@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Any, Dict, Iterator, List, Optional, Set, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from backup import Backup  # noqa: E402
 from build_measure_graph import detect_date_table  # noqa: E402
 from check_model import clean, dependencies  # noqa: E402
 from desktop_bridge import apply_changes  # noqa: E402
@@ -214,6 +215,7 @@ def main() -> int:
     args = parser.parse_args()
     try:
         config = load_config()
+        backup = Backup("pair_columns", config, [args.report])
         width = config["companionColumnWidth"]
         model = Model(json.loads(args.model.read_text(encoding="utf-8")))
         files = sorted((args.report / "definition" / "pages").glob("*/visuals/*/visual.json"))
@@ -231,7 +233,7 @@ def main() -> int:
             print(f"  {page} / {path.parent.name}: {', '.join(sorted(c.split('.')[-1] for c in changed))}")
             if args.apply:
                 new = json.dumps(container, indent=2, ensure_ascii=False)
-                path.write_bytes((new.replace("\n", "\r\n") if "\r\n" in text else new).encode("utf-8"))
+                backup.write(path, (new.replace("\n", "\r\n") if "\r\n" in text else new).encode("utf-8"))
     except (OSError, ConfigError, ValueError, KeyError) as error:
         print(f"Không xử lý được báo cáo: {error}", file=sys.stderr)
         return 2
@@ -241,7 +243,7 @@ def main() -> int:
     if not args.apply:
         print(f"{total} bảng có cột bổ nghĩa chưa đúng quy tắc L7. Thêm --apply để ghi.")
         return 1
-    print(f"Đã ghi {total} bảng.")
+    print(f"Đã ghi {total} bảng.\n{backup.message()}")
     if config["autoReload"]:
         print(apply_changes(args.report)[1])
     return 0

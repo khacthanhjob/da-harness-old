@@ -18,12 +18,13 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from card_layout import RIGHT, Tile, group_problem, side_problem, side_waste, sub_position, tile_of  # noqa: E402
 from fit_tables import measure_table  # noqa: E402
-from header_rows import KINDS, SELECT_ALL, date_table, filter_inset, filter_kind, rows_of, shows_all  # noqa: E402
+from header_rows import KINDS, SELECT_ALL, date_table, filter_inset, filter_kind, shows_all  # noqa: E402
 from header_gap import header_and_body  # noqa: E402
 from project_config import ConfigError, ProjectConfig, load_config  # noqa: E402
 from project_config import DEFAULTS  # noqa: E402
 from report_fonts import Text, literal_value, load_themes, panel_radius, theme_value, visual_texts  # noqa: E402
 from sync_layout import FILTER_TYPES, MIN_PAGE_WIDTH, TABLES, TITLE_ROLES, corner_parts, corner_radius  # noqa: E402
+from tab_order import rows_of  # noqa: E402
 
 ERROR, WARN = "LỖI", "NHẮC"
 MISALIGN_PX = 4

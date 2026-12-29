@@ -38,6 +38,7 @@ from automate_measures import (  # noqa: E402
     load_templates,
     validate_plan_dax_via_mcp,
 )
+from backup import Backup, write_file  # noqa: E402
 from card_layout import (  # noqa: E402
     BELOW, CARD_BASE_HEIGHT, COMFORT, GRID, RIGHT, arrange, card_height, fitted, grid_of, group_width, side_problem,
     sub_position, tile_need, tile_of,
@@ -49,6 +50,7 @@ from pbi_mcp_client import PowerBIMCPClient  # noqa: E402
 from project_config import DEFAULTS, ConfigError, ProjectConfig, load_config  # noqa: E402
 from read_pbix import load_model  # noqa: E402
 from report_refs import load_refs  # noqa: E402
+from tab_order import order_page  # noqa: E402
 
 CARD_LAYERS = ["main", "period", "diff", "diff_pct", "title", "compare", "change", "color"]
 VISUAL_SCHEMA = "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.4.0/schema.json"
@@ -227,7 +229,7 @@ def find_page(report: Path, name: str) -> Path:
 def add_card(
     report: Path, page_name: str, plan: Dict[str, Any], labels: List[str], place: Dict[str, float],
     subs: Optional[str] = None, row_width: float = DEFAULTS["cardRowWidth"],
-    value_font: Optional[float] = None, lines: Optional[int] = None,
+    value_font: Optional[float] = None, lines: Optional[int] = None, backup: Optional[Backup] = None,
 ) -> Path:
     """Write the card; running again for the same measures updates it and keeps its place on the page.
 
@@ -300,8 +302,8 @@ def add_card(
             objects["referenceLabelLayout"][0]["properties"]["verticalAlignment"] = literal("middle")
     objects["referenceLabelLayout"][0]["properties"]["position"] = literal(subs)
     visual["position"] = position
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(visual, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    write_file(path, json.dumps(visual, indent=2, ensure_ascii=False) + "\n", backup)
+    order_page(page_file.parent, backup)
     return path
 
 
@@ -379,9 +381,10 @@ def main() -> int:
         print_plan(plan)
         if args.report:
             place = {k: getattr(args, k) for k in ("x", "y", "width", "height") if getattr(args, k) is not None}
+            backup = Backup("build_card", config, [args.report])
             path = add_card(args.report, args.page, plan, [label for _, label in args.origin], place,
-                            args.sub_position, config["cardRowWidth"], config["fontSizes"].get("cardValue"), args.lines)
-            print(f"Đã ghi card vào {path}")
+                            args.sub_position, config["cardRowWidth"], config["fontSizes"].get("cardValue"), args.lines, backup)
+            print(f"Đã ghi card vào {path}\n{backup.message()}")
             if config["autoReload"]:
                 print(apply_changes(args.report)[1])
             if args.model:

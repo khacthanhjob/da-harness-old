@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import Any, Collection, Dict, List, Optional, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from backup import Backup  # noqa: E402
 from desktop_bridge import apply_changes  # noqa: E402
 from project_config import DEFAULTS, ConfigError, ProjectConfig, load_config  # noqa: E402
 from report_fonts import literal_value  # noqa: E402
@@ -32,6 +33,7 @@ from sync_layout import (  # noqa: E402
     BACKGROUND_TYPES, FILTER_TYPES, MIN_PAGE_WIDTH, NAVIGATION_TYPES, Item, bare, describe, field_of, literal,
     logo_visual, new_item, register_image, set_property,
 )
+from tab_order import order_page  # noqa: E402
 
 # Space between the name of a set of buttons and the buttons: they start at the same height as the box of a dropdown.
 LABEL_GAP = 7
@@ -62,18 +64,6 @@ def filter_kind(visual_type: str, objects: Dict[str, Any], field: str, dates: st
     if visual_type != "slicer" or value("general", "orientation") in ("1D", "1L"):
         return "button"
     return "dropdown"
-
-
-def rows_of(items: List[Any], top: Any, height: Any) -> List[List[Any]]:
-    """Items whose heights overlap by more than half stand in one row."""
-    rows: List[List[Any]] = []
-    for item in sorted(items, key=top):
-        first = rows[-1][0] if rows else None
-        if first is not None and top(first) + height(first) - top(item) > min(height(first), height(item)) / 2:
-            rows[-1].append(item)
-        else:
-            rows.append([item])
-    return rows
 
 
 def filter_inset(visual_type: str, objects: Dict[str, Any], insets: Dict[str, List[float]]) -> Tuple[float, float]:
@@ -423,6 +413,7 @@ def main() -> int:
     changed = 0
     try:
         config = load_config()
+        backup = Backup("header_rows", config, [args.report])
         header = {**DEFAULTS["header"], **config["header"]}
         pages = []
         for path in sorted((args.report / "definition" / "pages").glob("*/page.json")):
@@ -436,7 +427,7 @@ def main() -> int:
         parts = [find_parts(items, page["width"], config.update_measures()) for _, page, items in wide]
         logo: Optional[Template] = None
         if header["logo"]:
-            resource = register_image(args.report, config.root / header["logo"]["path"], args.apply)
+            resource = register_image(args.report, config.root / header["logo"]["path"], backup if args.apply else None)
             logo = (logo_visual(resource), header["logo"]["width"], header["logo"]["height"])
         else:
             source = next((p["logo"] for p in parts if p["logo"]), None)
@@ -464,14 +455,17 @@ def main() -> int:
             for item in sorted(moved, key=lambda i: (i.position["y"], i.position["x"])):
                 print(f"  {describe(item)}")
                 if args.apply:
-                    item.path.parent.mkdir(parents=True, exist_ok=True)
-                    item.path.write_text(json.dumps(item.data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+                    backup.write(item.path, json.dumps(item.data, indent=2, ensure_ascii=False) + "\n")
+            if args.apply:
+                order_page(path.parent, backup)  # a new filter moves everything after it
             if args.apply and page["height"] != height:
-                path.write_text(json.dumps(page, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+                backup.write(path, json.dumps(page, indent=2, ensure_ascii=False) + "\n")
     except (OSError, ConfigError, ValueError, KeyError) as error:
         print(f"Không dựng được đầu trang: {error}", file=sys.stderr)
         return 2
     print(f"\n{'Đã ghi' if args.apply else 'Mới xem trước, chưa ghi:'} {changed} trang.")
+    if backup.message():
+        print(backup.message())
     if args.apply and changed and config["autoReload"]:
         print(apply_changes(args.report)[1])
     return 0

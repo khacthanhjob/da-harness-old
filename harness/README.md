@@ -180,7 +180,7 @@ Settings in `harness.json`: `cardPeriods` (periods on the card), `cardColors` (`
 
 ## Header, Font Sizes and Visual Sizes
 
-`sync_layout.py` gives every page of a `.pbip` report (PBIR format) one font size per kind of text, little empty space inside charts, tables and cards, the same rounded corners (rule L12), and equal sizes for visuals whose edges almost line up. Keep a copy or a commit first. If the report is open in Power BI Desktop, save it before running with `--apply`; the changes then appear there right away.
+`sync_layout.py` gives every page of a `.pbip` report (PBIR format) one font size per kind of text, little empty space inside charts, tables and cards, the same rounded corners (rule L12), and equal sizes for visuals whose edges almost line up. The old files are backed up first (see [Backup and Undo](#backup-and-undo)). If the report is open in Power BI Desktop, save it before running with `--apply`; the changes then appear there right away.
 
 ```powershell
 python harness\scripts\sync_layout.py "source\<report>.Report"          # list the changes
@@ -274,6 +274,68 @@ Leave `logo` out when a page already has one, or when the page background contai
 python harness\scripts\check_report_design.py "source\<report>.pbix"
 ```
 
+`check_contrast.py` finds text that is hard to read on its background: a ratio below 4.5 (WCAG), or below 3 for large text. It knows the colors of the theme and those that measures and color scales can give. It changes nothing, and counts what it cannot judge, such as text on a picture; `--all` lists those.
+
+```powershell
+python harness\scripts\check_contrast.py "source\<report>.Report" --page "<page>"
+```
+
+---
+
+## Backup and Undo
+
+Every script that writes a report or theme first keeps the old files in `backups` of `outputDir`, and prints the command that brings them back. The latest 50 backups are kept, outside git. Measures created in an open Power BI Desktop are not covered.
+
+```powershell
+python harness\scripts\backup.py save "source\<report>.Report"  # before editing files by hand
+python harness\scripts\backup.py list
+python harness\scripts\backup.py diff                           # what changed since the latest backup
+python harness\scripts\backup.py restore                        # preview; add --apply to write
+```
+
+`diff` and `restore` take the id from `list`; without one they use the latest backup that is not restored yet. If a file was changed again after the backup, nothing is restored unless you add `--force`. A restore can be undone too.
+
+---
+
+## Working on an Existing Report
+
+`rename_field.py` renames a measure, column, hierarchy or table everywhere at once: model, formulas, relationships, visuals, filters, bookmarks and measures of the report. It needs a `.pbip` project with a PBIR report and a TMDL model.
+
+```powershell
+python harness\scripts\rename_field.py "source\<report>.Report" --rename "[Measure A]" "Measure B"          # preview
+python harness\scripts\rename_field.py "source\<report>.Report" --rename "Table A[Column A]" "Column B" --rename "Table A" "Table B" --apply
+```
+
+Whole names only, so `[Measure A PY]` stays when `[Measure A]` changes. It writes nothing if a link would break, or if a name in a formula can mean two things. Titles, names in the data source and other reports on the same model stay as they are; settings in `harness.json` that use the old name are listed for you to change.
+
+`tab_order.py` makes the Tab key follow the reading order: row by row, left to right, backgrounds last. The scripts that add a card, header or update line already do this for their page.
+
+```powershell
+python harness\scripts\tab_order.py "source\<report>.Report"  # preview; add --apply to write
+```
+
+`check_links.py` finds links that lead nowhere and parts that nothing uses. It reads a `.pbix` or a `.Report` folder and never deletes anything.
+
+```powershell
+python harness\scripts\check_links.py "source\<report>.Report" --all
+```
+
+| Code | Finds |
+| --- | --- |
+| R1 | Visuals or active filters that use a table, column or measure the model does not have |
+| R2 | Buttons, tooltips or drillthrough to a page or bookmark that is gone |
+| R3 | Bookmarks used by a button whose page or visuals are gone |
+| S1, S2 | Leftovers that name missing fields, pages or visuals but break nothing |
+| U1–U4 | Unused custom visuals; hidden visuals that no bookmark shows; formatting of removed fields; unused pictures |
+
+R is `LỖI`, S and U are `NHẮC`. "Unused" only means nothing in this report uses it: ask before removing.
+
+`time_visuals.py` measures the query of every visual in the open Power BI Desktop, slowest first, with an empty cache. The filters of the report and the drawing time are not included, so use it to compare visuals. `--dax` only prints the queries and needs no Power BI Desktop.
+
+```powershell
+python harness\scripts\time_visuals.py "source\<report>.Report" --page "<page>"
+```
+
 ---
 
 ## Model Checks and Measure Dictionary
@@ -333,7 +395,7 @@ python harness\scripts\extract_model.py --pbix "source\<report>.pbix"
 | Live MCP connection (`automate_measures.py --apply`, or the MCP server in `readwrite` mode) | Updates the open model directly; no files change on disk, so nothing to apply. Save with Ctrl+S. |
 | Editing PBIP files on disk (`.Report`, `.SemanticModel`) | Shows the external-changes banner. The harness reloads for you, see below. |
 
-`sync_layout.py --apply`, `header_rows.py --apply` and `build_card.py --report` apply their changes to the open report themselves. Set `autoReload` to `false` in `harness.json` to turn this off. For edits made any other way, use [`scripts/desktop_bridge.py`](scripts/desktop_bridge.py):
+Harness scripts that write a report, such as `sync_layout.py --apply` and `build_card.py --report`, apply their changes to the open report themselves. Set `autoReload` to `false` in `harness.json` to turn this off. For edits made any other way, use [`scripts/desktop_bridge.py`](scripts/desktop_bridge.py):
 
 ```powershell
 python harness\scripts\desktop_bridge.py status                                    # open reports, and whether they have unsaved changes

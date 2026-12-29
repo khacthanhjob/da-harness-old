@@ -16,13 +16,13 @@ import argparse
 import copy
 import hashlib
 import json
-import shutil
 import sys
 from collections import Counter
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from backup import Backup  # noqa: E402
 from build_card import CARD_SPACE, VISUAL_SCHEMA, literal  # noqa: E402
 from desktop_bridge import apply_changes  # noqa: E402
 from project_config import DEFAULTS, ConfigError, ProjectConfig, load_config  # noqa: E402
@@ -331,8 +331,8 @@ def snap_sizes(items: List[Item], tolerance: float, left_edge: float, right_edge
 
 # --- Report ----------------------------------------------------------------
 
-def register_image(report: Path, image: Path, apply: bool) -> str:
-    """Add an image to the report's resources and return its resource name."""
+def register_image(report: Path, image: Path, backup: Optional[Backup]) -> str:
+    """Add an image to the report's resources and return its resource name. Without `backup`, nothing is written."""
     digest = hashlib.sha256(image.read_bytes()).hexdigest()[:16]
     name = f"logo{digest}{image.suffix.lower()}"
     path = report / "definition" / "report.json"
@@ -342,12 +342,11 @@ def register_image(report: Path, image: Path, apply: bool) -> str:
     if package is None:
         package = {"name": "RegisteredResources", "type": "RegisteredResources", "items": []}
         packages.append(package)
-    if apply and all(i.get("name") != name for i in package["items"]):
+    if backup and all(i.get("name") != name for i in package["items"]):
         package["items"].append({"name": name, "path": name, "type": "Image"})
         target = report / "StaticResources" / "RegisteredResources" / name
-        target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(image, target)
-        path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        backup.write(target, image.read_bytes())
+        backup.write(path, json.dumps(data, indent=2, ensure_ascii=False) + "\n")
     return name
 
 
@@ -403,6 +402,7 @@ def main() -> int:
     args = parser.parse_args()
     try:
         config = load_config()
+        backup = Backup("sync_layout", config, [args.report])
         files = sorted((args.report / "definition" / "pages").glob("*/page.json"))
         pages = [(path.parent, json.loads(path.read_text(encoding="utf-8-sig"))) for path in files]
         if args.page:
@@ -428,13 +428,14 @@ def main() -> int:
                 if not text.startswith("định dạng"):
                     print(f"  {text}")
                 if args.apply:
-                    item.path.parent.mkdir(parents=True, exist_ok=True)
-                    item.path.write_text(json.dumps(item.data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+                    backup.write(item.path, json.dumps(item.data, indent=2, ensure_ascii=False) + "\n")
     except (OSError, ConfigError, ValueError, KeyError) as error:
         print(f"Không đồng bộ được {args.report}: {error}", file=sys.stderr)
         return 1
     print(f"\n{'Đã ghi' if args.apply else 'Mới xem trước, chưa ghi:'} {total} visual."
           + ("" if args.apply else " Thêm --apply để ghi."))
+    if backup.message():
+        print(backup.message())
     if args.apply and total and config["autoReload"]:
         print(apply_changes(args.report)[1])
     return 0

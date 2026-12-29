@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any, Collection, Dict, List, Optional, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from backup import Backup  # noqa: E402
 from desktop_bridge import apply_changes  # noqa: E402
 from project_config import ConfigError, load_config  # noqa: E402
 from sync_layout import BACKGROUND_TYPES, FILTER_TYPES, MIN_PAGE_WIDTH, NAVIGATION_TYPES, Item  # noqa: E402
@@ -63,6 +64,7 @@ def main() -> int:
     changed = 0
     try:
         config = load_config()
+        backup = Backup("header_gap", config, [args.report])
         pages = sorted((args.report / "definition" / "pages").glob("*/page.json"))
         if not pages:
             raise ValueError("không tìm thấy trang nào; cần thư mục .Report ở định dạng PBIR")
@@ -80,11 +82,13 @@ def main() -> int:
             print(f"  {page['displayName']}: dời phần nội dung {shift:+g} px, trang cao {page['height']:g} px")
             if args.apply:
                 for target, data in [(path, page)] + [(i.path, i.data) for i in items if i.data != i.original]:
-                    target.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+                    backup.write(target, json.dumps(data, indent=2, ensure_ascii=False) + "\n")
     except (OSError, ConfigError, ValueError, KeyError) as error:
         print(f"Không chỉnh được khoảng cách: {error}", file=sys.stderr)
         return 2
     print(f"{'Đã ghi' if args.apply else 'Mới xem trước, chưa ghi:'} {changed} trang.")
+    if backup.message():
+        print(backup.message())
     if args.apply and changed and config["autoReload"]:
         print(apply_changes(args.report)[1])
     return 0

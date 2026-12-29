@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from backup import Backup  # noqa: E402
 from project_config import load_config  # noqa: E402
 
 
@@ -51,12 +52,12 @@ def main() -> int:
             raise ValueError('không phải file theme Power BI (thiếu "name")')
         overrides = json.loads((config.root / config["themeOverrides"]).read_text(encoding="utf-8-sig"))
         output = args.output or config.root / config["theme"]
-        output.parent.mkdir(parents=True, exist_ok=True)
-        output.write_text(json.dumps(merge(theme, overrides), indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        backup = Backup("theme", config, [output])
+        backup.write(output, json.dumps(merge(theme, overrides), indent=2, ensure_ascii=False) + "\n")
     except (OSError, ValueError) as error:
         print(f"Không áp dụng được cho {args.theme}: {error}", file=sys.stderr)
         return 1
-    print(f"Đã ghi theme vào {output}")
+    print(f"Đã ghi theme vào {output}\n{backup.message()}")
     return 0
 
 

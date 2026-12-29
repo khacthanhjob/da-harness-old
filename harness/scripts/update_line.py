@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from backup import Backup  # noqa: E402
 from automate_measures import apply_plan_via_mcp, validate_plan_dax_via_mcp  # noqa: E402
 from desktop_bridge import apply_changes  # noqa: E402
 from extract_model import connect_to_model  # noqa: E402
@@ -33,6 +34,7 @@ from pbi_mcp_client import PowerBIMCPClient  # noqa: E402
 from project_config import DEFAULTS, ConfigError, ProjectConfig, load_config  # noqa: E402
 from sync_layout import (  # noqa: E402
     BACKGROUND_TYPES, FILTER_TYPES, MIN_PAGE_WIDTH, Item, bare, field_of, literal, new_item)
+from tab_order import order_page  # noqa: E402
 
 TEXTS = {
     "vi": {"label": "Dữ liệu mới nhất", "today": "hôm nay", "one": "1 ngày trước", "many": "ngày trước"},
@@ -181,6 +183,7 @@ def main() -> int:
     args = parser.parse_args()
     try:
         config = load_config()
+        backup = Backup("update_line", config, [args.report])
         lines = {**DEFAULTS["updateLine"], **config["updateLine"]}["lines"]
         if not lines:
             raise ConfigError("chưa khai báo updateLine.lines trong harness.json")
@@ -215,12 +218,14 @@ def main() -> int:
             total += 1
             print(f"  {page['displayName']}: {'thêm' if item.original is None else 'sửa'} dòng cập nhật")
             if args.apply:
-                item.path.parent.mkdir(parents=True, exist_ok=True)
-                item.path.write_text(json.dumps(item.data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+                backup.write(item.path, json.dumps(item.data, indent=2, ensure_ascii=False) + "\n")
+                order_page(path.parent, backup)
     except (OSError, ConfigError, ValueError, KeyError, RuntimeError) as error:
         print(f"Không thêm được dòng cập nhật: {error}", file=sys.stderr)
         return 2
     print(f"{'Đã ghi' if args.apply else 'Mới xem trước, chưa ghi:'} {total} trang.")
+    if backup.message():
+        print(backup.message())
     if args.apply and total and config["autoReload"]:
         print(apply_changes(args.report)[1])
     return 0
