@@ -84,7 +84,7 @@ def finish(report: Path, draft: Path, tool: str, config: ProjectConfig, apply: b
     except (ValueError, KeyError) as error:
         raise ValueError(f"the result cannot be read any more, nothing written: {error}") from error
     print_changes(found)
-    print(f"  ({len(files)} file)")
+    print(f"  ({len(files)} files)")
     problems = new_problems(problems_of(report)[0], problems_of(draft)[0])
     for code, item in sorted(links):
         print(f"  {ERROR} {code} {item}")

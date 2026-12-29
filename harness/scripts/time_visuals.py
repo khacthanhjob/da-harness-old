@@ -1,11 +1,12 @@
 """Measure how long the query of every visual takes in the open Power BI Desktop, slowest first (read-only).
 
-Usage: python harness/scripts/time_visuals.py <Name.Report> [--page <page>] [--runs 3] [--instance <window>] [--dax]
+Usage: python harness/scripts/time_visuals.py <Name.Report> [--page <page>] [--runs 3] [--instance <window>] [--detail] [--dax]
 
 Each visual gets one query with its fields and all measures it shows, also those in titles, rows and colors.
 The cache is cleared before every run and the fastest run counts. The time of an empty query is taken off.
 Not included: the filters of the report, and the time Power BI needs to draw. Use it to compare visuals, not as the
-time a reader waits. --dax prints the queries instead of running them; it needs no Power BI Desktop.
+time a reader waits. --detail runs every query once more and says how much of its time goes into calculating formulas and
+how much into reading data: simplify the measures, or read fewer rows and columns. --dax prints the queries instead of running them; it needs no Power BI Desktop.
 Exit code: 0 = measured, 1 = some queries failed, 2 = could not measure.
 """
 from __future__ import annotations
@@ -28,6 +29,7 @@ from tmdl import level_columns, model_folder, read_folder  # noqa: E402
 
 # Power BI asks for about this many rows at first.
 MAX_ROWS = 501
+EMPTY_RUNS = 5
 AGGREGATIONS = {0: "SUM", 1: "AVERAGE", 2: "DISTINCTCOUNT", 3: "MIN", 4: "MAX", 5: "COUNTA", 6: "MEDIAN", 7: "STDEV.P", 8: "VAR.P"}
 Levels = Dict[Tuple[str, str, str], str]  # (table, hierarchy, level), lower case -> column
 
@@ -39,6 +41,7 @@ class Query:
     skipped: List[str] = field(default_factory=list)  # fields that are not in the query
     ms: Optional[float] = None
     error: str = ""
+    detail: str = ""  # formulas and reading data
 
 
 def column_dax(table: str, name: str) -> str:
@@ -127,7 +130,8 @@ def measure(client: PowerBIMCPClient, queries: List[Query], runs: int) -> bool:
             except RuntimeError:
                 cold = False
 
-    empty = fastest(lambda: query_rows(client, 'EVALUATE ROW("v", 1)'), lambda: None, runs)
+    # The first queries of a connection are slow; counted as an empty query, they would hide the time of every visual.
+    empty = fastest(lambda: query_rows(client, 'EVALUATE ROW("v", 1)'), lambda: None, max(runs, EMPTY_RUNS))
     for query in queries:
         if query.dax:
             try:
@@ -139,6 +143,33 @@ def measure(client: PowerBIMCPClient, queries: List[Query], runs: int) -> bool:
     return cold
 
 
+def detail_of(answer: Any) -> str:
+    """Where the time of a query goes, from the metrics of the server; "" if it gives none."""
+    metrics = answer.get("executionMetrics") if isinstance(answer, dict) else None
+    metrics = (metrics or {}).get("calculatedExecutionMetrics") or {}
+    if "formulaEngineDuration" not in metrics or "storageEngineDuration" not in metrics:
+        return ""
+    # In DirectQuery mode the data is read by the source instead.
+    reading = metrics["storageEngineDuration"] + metrics.get("totalDirectQueryDuration", 0)
+    reads = metrics.get("storageEngineQueryCount", 0) + metrics.get("totalDirectQueryCount", 0)
+    return f"formulas {metrics['formulaEngineDuration']:.0f} ms, reading data {reading:.0f} ms in {reads} reads"
+
+
+def add_details(client: PowerBIMCPClient, queries: List[Query], cold: bool) -> None:
+    for query in queries:
+        if query.ms is None:
+            continue
+        try:
+            if cold:
+                client.call_tool("dax_query_operations", {"request": {"operation": "ClearCache"}})
+            query.detail = detail_of(client.call_tool("dax_query_operations", {"request": {
+                "operation": "Execute", "query": query.dax, "getExecutionMetrics": True, "executionMetricsOnly": True}}))
+        except TimeoutError:
+            raise
+        except RuntimeError:
+            continue  # the time itself is known
+
+
 def main() -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
@@ -148,6 +179,7 @@ def main() -> int:
     parser.add_argument("--page", help="Only this page.")
     parser.add_argument("--runs", type=int, default=3)
     parser.add_argument("--instance", help="Power BI Desktop window name (default: reportName).")
+    parser.add_argument("--detail", action="store_true", help="Split the time into formulas and reading data.")
     parser.add_argument("--dax", action="store_true", help="Print the queries, run nothing.")
     args = parser.parse_args()
     if args.runs < 1:
@@ -164,12 +196,16 @@ def main() -> int:
         with PowerBIMCPClient(readonly=True, timeout=240) as client:
             connect_to_model(client, target_name=args.instance or config["reportName"], wait_seconds=15)
             cold = measure(client, queries, args.runs)
+            if args.detail:
+                add_details(client, queries, cold)
     except (OSError, ConfigError, ValueError, KeyError, RuntimeError) as error:
         print(f"Could not measure: {error}", file=sys.stderr)
         return 2
     for query in sorted((q for q in queries if q.ms is not None), key=lambda q: -(q.ms or 0)):
         note = f"  (without {', '.join(query.skipped)})" if query.skipped else ""
         print(f"{query.ms:8.0f} ms  {parts.place(query.visual)}{note}")
+        if args.detail:
+            print(f"               {query.detail or 'no details from the server'}")
     failed = [q for q in queries if q.error]
     for query in failed:
         print(f"     ERROR     {parts.place(query.visual)}: {query.error}")

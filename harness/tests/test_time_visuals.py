@@ -1,4 +1,5 @@
 import sys
+import time
 import unittest
 from pathlib import Path
 
@@ -66,6 +67,33 @@ class TimeVisualsTest(unittest.TestCase):
         self.assertFalse(time_visuals.measure(Client(), queries, 1))  # the cache could not be cleared
         self.assertEqual(queries[0].error, "wrong")
         self.assertIsNotNone(queries[1].ms)
+
+
+    def test_slow_first_query_does_not_hide_the_times(self):
+        waits = [0.2]  # starting the connection
+
+        def query_rows(client, dax):
+            time.sleep(waits.pop() if waits else 0.03 if "A" in dax.replace("EVALUATE", "") else 0)
+
+        class Client:
+            def call_tool(self, name, args):
+                pass
+        original = time_visuals.query_rows
+        self.addCleanup(setattr, time_visuals, "query_rows", original)
+        time_visuals.query_rows = query_rows
+        query = Query(None, "EVALUATE 'A'")
+        time_visuals.measure(Client(), [query], 1)
+        self.assertGreater(query.ms, 15)
+
+    def test_detail(self):
+        def answer(**metrics):
+            return {"executionMetrics": {"calculatedExecutionMetrics": metrics}}
+        self.assertEqual(time_visuals.detail_of(answer(formulaEngineDuration=29, storageEngineDuration=1, storageEngineQueryCount=4)),
+                         "formulas 29 ms, reading data 1 ms in 4 reads")
+        self.assertEqual(time_visuals.detail_of(answer(formulaEngineDuration=5, storageEngineDuration=0, storageEngineQueryCount=0,
+                                                       totalDirectQueryDuration=70, totalDirectQueryCount=2)),
+                         "formulas 5 ms, reading data 70 ms in 2 reads")
+        self.assertEqual([time_visuals.detail_of(a) for a in ("", {}, answer())], ["", "", ""])
 
 
 if __name__ == "__main__":

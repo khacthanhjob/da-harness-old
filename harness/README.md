@@ -151,7 +151,7 @@ python harness\scripts\build_measure_graph.py --model-json output\semantic_model
 | Group | Layer | Example |
 | --- | --- | --- |
 | Calculation | `period`, `diff`, `diff_pct` | Last year's value, difference, difference % |
-| Display | `title` | `Same period last year to 11/10/2024:` (one per period, shared by all cards): left side of a row |
+| Display | `title` | `Last year to 11/10/2024:` (one per period, shared by all cards): left side of a row |
 | Display | `main` | `1.4bn`, the main number with the same kind of units as its rows (one per main measure; a percentage is shown as it is) |
 | Display | `compare` | `1.2bn`, the compared value: right side of a row |
 | Display | `change` | `(+0.2bn \| 17.0% ▲)`, difference and rate: right behind the compared value |
@@ -333,7 +333,7 @@ python harness\scripts\check_links.py "source\<report>.Report" --all
 
 R is `ERROR`, S and U are `WARN`. "Unused" only means nothing in this report uses it: ask before removing.
 
-`time_visuals.py` measures the query of every visual in the open Power BI Desktop, slowest first, with an empty cache. The filters of the report and the drawing time are not included, so use it to compare visuals. `--dax` only prints the queries and needs no Power BI Desktop.
+`time_visuals.py` measures the query of every visual in the open Power BI Desktop, slowest first, with an empty cache. The filters of the report and the drawing time are not included, so use it to compare visuals. `--detail` splits the time of each query into calculating formulas and reading data. `--dax` only prints the queries and needs no Power BI Desktop.
 
 ```powershell
 python harness\scripts\time_visuals.py "source\<report>.Report" --page "<page>"

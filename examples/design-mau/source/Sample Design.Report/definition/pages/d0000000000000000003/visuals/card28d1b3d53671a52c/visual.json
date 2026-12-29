@@ -6,7 +6,8 @@
     "y": 472,
     "z": 9011,
     "width": 1212,
-    "height": 76
+    "height": 76,
+    "tabOrder": 10
   },
   "visual": {
     "visualType": "cardVisual",

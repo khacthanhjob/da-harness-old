@@ -275,7 +275,7 @@ def main() -> int:
         if args.command == "list":
             for name, item in read_backups(store).items():
                 done = ", restored" if item["restored"] else ""
-                print(f"{name}  {item['tool']:<14} {len(item['files'])} file  {', '.join(item['targets'])}{done}")
+                print(f"{name}  {item['tool']:<14} {len(item['files'])} files  {', '.join(item['targets'])}{done}")
             return 0
         if args.command == "save":
             backup = Backup(SAVE, config, args.targets)

@@ -138,6 +138,19 @@ The rule sets in that project hold 125 rules, 71 of them from Microsoft's Analys
 | Merging, removing duplicates and buffering in Power Query (12 rules) | no: usual and correct steps; only slow at refresh |
 | Empty perspectives and calculation groups | no: they do nothing, and Power BI Desktop shows them |
 
-## Not Yet Tried with an Open Report
+## Tried with an Open Report
 
-Written and tested with made-up answers, but not yet run against Power BI Desktop: `compare_values.py`, `check_data.py`, `what_changed.py --live`, `check_all.py --live`, and reloading after `report_tool.py --apply`. In MCP: queries with metrics, traces, transactions and refresh.
+On 2026-12-29, on the design sample in Power BI Desktop. The files of the sample were the same byte for byte after every trial.
+
+| What | Result |
+| --- | --- |
+| `compare_values.py` | `save`, `check`, `export` and `known` work. With one measure doubled, `check` found it and everything that uses it; `--expect` accepted exactly those |
+| `check_data.py` | Works, also with `--deep` and `--profile`. `--roles` only said that the model has no roles: not tried with real ones |
+| `what_changed.py --live` | Works: no difference at first, then the one changed formula |
+| `check_all.py --live` | Works, but takes a few minutes and prints nothing until the end |
+| `time_visuals.py` | Works. With `--runs 1` every visual took 0 ms, because the slow first query of the connection was taken off; fixed |
+| Reload after `report_tool.py --apply` and `backup.py restore` | Works. With unsaved changes in Desktop nothing is reloaded, as intended |
+| MCP: query metrics | Works; used by `time_visuals.py --detail` |
+| MCP: transactions | Begin, create a measure, roll back: the measure is gone |
+| MCP: refresh of one table | `RefreshWithXMLA` was accepted without an error |
+| MCP: traces | Start and Stop work. A query with metrics leaves a trace of its own open, so stop that one first. `Fetch` returns its events as a resource, which `pbi_mcp_client.py` does not read |
