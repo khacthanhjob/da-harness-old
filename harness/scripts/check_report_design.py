@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from card_layout import RIGHT, Tile, side_problem, side_waste, sub_position, tile_of  # noqa: E402
+from card_layout import RIGHT, Tile, group_problem, side_problem, side_waste, sub_position, tile_of  # noqa: E402
 from fit_tables import measure_table  # noqa: E402
 from header_rows import KINDS, SELECT_ALL, date_table, filter_inset, filter_kind, rows_of, shows_all  # noqa: E402
 from header_gap import header_and_body  # noqa: E402
@@ -27,6 +27,7 @@ from sync_layout import FILTER_TYPES, MIN_PAGE_WIDTH, TABLES, TITLE_ROLES, corne
 
 ERROR, WARN = "LỖI", "NHẮC"
 MISALIGN_PX = 4
+PAGE_MARGIN = 24
 FONT_ROLES = {
     "filterLabel": "Nhãn bộ lọc", "filterValue": "Giá trị bộ lọc", "chartTitle": "Tên chart",
     "chartSubtitle": "Tên phụ của chart", "cardLabel": "Tên chỉ số trong card", "cardValue": "Số chính trong card",
@@ -65,6 +66,7 @@ class Visual:
     filter_objects: Dict[str, Any] = field(default_factory=dict)  # `objects` of a filter
     table_problem: str = ""  # fit_tables.Fit.problem
     side_tile: Optional[Tile] = None  # of a card with its sub-measures on the right
+    tiles: Optional[Tuple[Dict[str, Any], List[str], List[str]]] = None  # of a card: objects, main measures, labels
 
     @property
     def is_chart(self) -> bool:
@@ -170,6 +172,9 @@ def load_pbix(path: Path) -> Tuple[str, List[Page]]:
                     visual["visualType"], visual.get("objects", {}),
                     [p.get("queryRef", "") for p in visual.get("projections", {}).get("Data", [])],
                     container["width"], container["height"], themes),
+                tiles=(visual.get("objects", {}),
+                       [p.get("queryRef", "") for p in visual.get("projections", {}).get("Data", [])], [])
+                if visual["visualType"] == "cardVisual" else None,
             ))
         pages.append(page)
     return theme.get("customTheme", {}).get("name", ""), pages
@@ -198,6 +203,9 @@ def load_pbir(folder: Path) -> Tuple[str, List[Page]]:
                 continue
             pos = container["position"]
             title, shown = read_title(visual.get("visualContainerObjects", {}))
+            values = visual.get("query", {}).get("queryState", {}).get("Data", {}).get("projections", [])
+            mains = [p.get("queryRef", "") for p in values]
+            labels = [p.get("displayName") or p.get("nativeQueryRef", "") for p in values]
             page.visuals.append(Visual(
                 visual["visualType"], pos["x"], pos["y"], pos["width"], pos["height"],
                 title, shown, "parentGroupName" in container, container.get("isHidden", False),
@@ -215,12 +223,8 @@ def load_pbir(folder: Path) -> Tuple[str, List[Page]]:
                 visual.get("objects", {}) if visual["visualType"] in FILTER_TYPES else {},
                 measure_table(visual, pos["width"]).problem if visual["visualType"] in TABLES else "",
                 read_side_tile(
-                    visual["visualType"], visual.get("objects", {}),
-                    [p.get("queryRef", "") for p in
-                     visual.get("query", {}).get("queryState", {}).get("Data", {}).get("projections", [])],
-                    pos["width"], pos["height"], themes,
-                    [p.get("displayName") or p.get("nativeQueryRef", "") for p in
-                     visual.get("query", {}).get("queryState", {}).get("Data", {}).get("projections", [])]),
+                    visual["visualType"], visual.get("objects", {}), mains, pos["width"], pos["height"], themes, labels),
+                (visual.get("objects", {}), mains, labels) if visual["visualType"] == "cardVisual" else None,
             ))
         pages.append(page)
     return theme.get("customTheme", {}).get("name", ""), pages
@@ -300,6 +304,13 @@ def check_page(page: Page, config: Optional[ProjectConfig] = None) -> List[Tuple
                                        "nên chuyển trường đó sang hàng"))
         elif v.table_problem:
             found.append((ERROR, "L14", f"{v.label}: các cột rộng hơn khung nên phải cuộn ngang"))
+
+    for v in page.visuals:
+        if v.tiles and not v.hidden and not v.grouped:
+            objects, mains, labels = v.tiles
+            uneven = group_problem(objects, mains, page.width - 2 * PAGE_MARGIN, labels, config["cardRowWidth"])
+            if uneven:
+                found.append((WARN, "L18", f"{v.label}: {uneven}"))
 
     for v in page.visuals:
         if not v.side_tile or v.hidden:

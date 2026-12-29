@@ -16,6 +16,8 @@ How they are organized: harness/design/MEASURE_RULES.md
      ... --report "source/<Name>.Report" --page "<page>"
      ... --sub-position right      sub-measures next to the main number instead of below it. A card that is too narrow
                                    for whole rows keeps them below (rule L16, setting cardRowWidth).
+     ... --lines 2                 tiles in two equal lines. Without these two options a new card takes the
+                                   arrangement with the least empty space (rule L18).
    Then the rows are checked against their main measure (check_card_values.py): exit code 1 = conflicts.
 
 Settings in harness.json: cardPeriods and language (required), cardColors, lowerIsBetter, cardRowWidth.
@@ -37,8 +39,8 @@ from automate_measures import (  # noqa: E402
     validate_plan_dax_via_mcp,
 )
 from card_layout import (  # noqa: E402
-    BELOW, CARD_BASE_HEIGHT, COMFORT, RIGHT, TILE_GAP, card_height, fitted, side_problem, side_width,
-    sub_position, tile_of,
+    BELOW, CARD_BASE_HEIGHT, COMFORT, GRID, RIGHT, arrange, card_height, fitted, grid_of, group_width, side_problem,
+    sub_position, tile_need, tile_of,
 )
 from check_card_values import check_cards, report_findings  # noqa: E402
 from desktop_bridge import apply_changes  # noqa: E402
@@ -225,12 +227,16 @@ def find_page(report: Path, name: str) -> Path:
 def add_card(
     report: Path, page_name: str, plan: Dict[str, Any], labels: List[str], place: Dict[str, float],
     subs: Optional[str] = None, row_width: float = DEFAULTS["cardRowWidth"],
-    value_font: Optional[float] = None,
+    value_font: Optional[float] = None, lines: Optional[int] = None,
 ) -> Path:
     """Write the card; running again for the same measures updates it and keeps its place on the page.
 
-    `subs`: sub-measures "below" or "right"; None = as the card has them now. They only go right where they fit.
+    `subs`: sub-measures "below" or "right"; `lines`: 1 or 2 lines of tiles. None = as the card has them now; a new card
+    gets what leaves the least empty space. Sub-measures only go right where they fit.
     """
+    count = len(plan["cards"])
+    if lines and count % lines:
+        raise ValueError(f"{count} ô không chia đều được thành {lines} hàng; thêm hoặc bớt một ô")
     missing = [m["name"] for m in plan["measures"] if m["action"] == "create"]
     if missing:
         raise ValueError("model chưa có các measure sau, hãy chạy với --apply rồi lưu trước: " + ", ".join(missing))
@@ -240,37 +246,54 @@ def add_card(
     visual = card_visual(plan["cards"], labels, tables, {})
     path = page_file.parent / "visuals" / visual["name"] / "visual.json"
     rows = max(len(card["periods"]) for card in plan["cards"])
-    before = None
+    before = before_lines = None
     if path.is_file():
         current = json.loads(path.read_text(encoding="utf-8-sig"))
         position = current["position"]
         before = sub_position(current["visual"].get("objects", {})) or BELOW
+        before_lines = grid_of(current["visual"].get("objects", {}), count)[1]
     else:
         used = [json.loads(p.read_text(encoding="utf-8-sig"))["position"].get("z", 0)
                 for p in page_file.parent.glob("visuals/*/visual.json")]
         position = {
             "x": MARGIN, "y": MARGIN, "z": max(used, default=0) + 1,
-            "width": page["width"] - 2 * MARGIN, "height": CARD_BASE_HEIGHT,
+            "width": page["width"] - MARGIN - place.get("x", MARGIN), "height": CARD_BASE_HEIGHT,
         }
-    subs = subs or before or BELOW
     position = {**position, **place}
     height = position["height"]
-    if subs != before and "height" not in place:
-        position["height"] = card_height(subs, rows)
     objects = visual["visual"]["objects"]
     if value_font:
         objects["value"][0]["properties"]["fontSize"] = literal(value_font)
+    mains = [p["queryRef"] for p in visual["visual"]["query"]["queryState"]["Data"]["projections"]]
+    callout = tile_of(objects, mains, 0, 0, labels).callout
+    wanted = subs or before
+    if before_lines and lines not in (None, before_lines) and "width" not in place:
+        position["width"] = page["width"] - MARGIN - position["x"]
+    if before is None or subs or lines:
+        # A card that exists keeps what the user did not ask to change.
+        subs, lines = arrange(count, position["width"], callout, row_width, wanted,
+                              lines or (before_lines if subs != RIGHT else None))
+        subs = wanted or subs  # what does not fit is reported below, with the reason
+    else:
+        subs, lines = before, before_lines
+    if (subs, lines) != (before, before_lines) and "height" not in place:
+        position["height"] = card_height(subs, rows, lines)
+    if lines != before_lines and (subs == RIGHT or lines > 1) and "width" not in place:
+        # As wide as its content: what is left of the page is for another visual.
+        need = tile_need(subs, callout, row_width) * COMFORT
+        position["width"] = min(position["width"], round(group_width(count, lines, need)))
+    if lines > 1:
+        objects["layout"][0]["properties"] = {
+            "style": literal("Cards"), "orientation": literal(GRID),
+            "columnCount": {"expr": {"Literal": {"Value": f"{count // lines}L"}}},
+            "rowCount": {"expr": {"Literal": {"Value": f"{lines}L"}}},
+        }
     if subs == RIGHT:
-        mains = [p["queryRef"] for p in visual["visual"]["query"]["queryState"]["Data"]["projections"]]
-        if before is None and "width" not in place:
-            # As wide as its content: what is left of the page is for another visual.
-            need = side_width(tile_of(objects, mains, 0, 0, labels).callout, row_width) * COMFORT
-            position["width"] = min(position["width"], round(len(mains) * (need + TILE_GAP) - TILE_GAP))
         tile = fitted(tile_of(objects, mains, position["width"], position["height"], labels))
         problem = side_problem(tile, row_width)
         if problem:
             subs = BELOW
-            position["height"] = max(height, card_height(BELOW, rows))
+            position["height"] = max(height, card_height(BELOW, rows, lines))
             print(f"Giữ chỉ số con ở dưới để không bị cắt chữ: {problem}. Card cao {position['height']:g} px.")
         else:
             objects["layout"][0]["properties"]["calloutSize"] = literal(tile.share)
@@ -333,7 +356,9 @@ def main() -> int:
     parser.add_argument("--report", type=Path, help="PBIR .Report folder to add the card to.")
     parser.add_argument("--page", help="Display name of the page.")
     parser.add_argument("--sub-position", choices=(BELOW, RIGHT),
-                        help="Sub-measures below the main number (default) or to its right, if they fit there.")
+                        help="Sub-measures below the main number or to its right, if they fit there.")
+    parser.add_argument("--lines", type=int, choices=(1, 2),
+                        help="Lines of tiles, all with the same number of tiles (default: least empty space).")
     for name in ("x", "y", "width", "height"):
         parser.add_argument(f"--{name}", type=float)
     args = parser.parse_args()
@@ -355,7 +380,7 @@ def main() -> int:
         if args.report:
             place = {k: getattr(args, k) for k in ("x", "y", "width", "height") if getattr(args, k) is not None}
             path = add_card(args.report, args.page, plan, [label for _, label in args.origin], place,
-                            args.sub_position, config["cardRowWidth"], config["fontSizes"].get("cardValue"))
+                            args.sub_position, config["cardRowWidth"], config["fontSizes"].get("cardValue"), args.lines)
             print(f"Đã ghi card vào {path}")
             if config["autoReload"]:
                 print(apply_changes(args.report)[1])
