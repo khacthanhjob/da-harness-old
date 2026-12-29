@@ -41,23 +41,45 @@ What MCP does instead was tried with version 1.0.1 on the TMDL files of the desi
 
 ## horizun-pbi-mcp (Apache-2.0)
 
-| Functions | Result |
+All 140 tools, without `pbi_` in front. No code was copied.
+
+| Tools | Result |
 | --- | --- |
-| Duplicate page and visual, replace field, repair broken references, copy format, align, distribute, z-order, image resource | own: `edit` |
-| Create, move, title, filter, color and delete visuals, pages, bookmarks; custom visuals; themes | used from pbi-cli and pbir-utils |
-| Page from a specification, apply plan, preview | own: `steps` with preview |
-| Diagnose and profile data | own: `check_data.py`, `--profile` |
-| Audit of model and report | own: M12 to M24, P1 to P5; the rest existed |
-| Compare the open model with the files | own: `what_changed.py --live` |
-| Export the content of a report | own: `compare_values.py export` (CSV) |
-| Contract with expected numbers | own: `compare_values.py known` |
-| Backups, journal, recovery | had: `backup.py` |
-| Document the model, dependencies, search | had: `document_measures.py`, `build_measure_graph.py`; `report_summary.py --field` |
-| Measures, columns, tables, relationships, Power Query, storage mode, roles, refresh | had: MCP |
-| Open, close and check Power BI Desktop | had: `desktop_bridge.py` |
-| Design systems, ready-made pages, briefs, dashboard proposals, HTML visuals | no: they decide what a report shows and how it looks |
-| PDF, Excel and `.pbix` files, converting `.pbix` | no: Power BI Desktop does it, by hand |
-| SharePoint | no: not part of building a dashboard |
+| `health_check`, `capabilities`, `find_tool`, `start_here`, `session_info`, `list_desktop_models`, `select_model`, `test_connection` | had: `desktop_bridge.py status`; every script connects by itself |
+| `prepare_project`, `open_pbip_project`, `inspect_pbix` | had: scripts take the report as an argument, `.pbix` included |
+| `convert_pbix_to_pbip`, `list_convertible_pbix`, `export_pbix`, `create_pbip_project` | no: Power BI Desktop saves as either, by hand |
+| `open_in_desktop`, `close_desktop`, `open_and_refresh`, `refresh_model`, `validate_desktop_render` | had: `desktop_bridge.py` open, refresh, screenshot |
+| `validate_pbip_project`, `validate_tmdl` | own: `check_structure.py`, T1 to T5 |
+| `list_report_resources` | own: `check_structure.py`, FILE |
+| `prepare_delivery`, `finalize_delivery`, `audit_project` | own: `check_all.py` |
+| `audit_model`, `analyze_model_quality`, `list_audit_rules` | own: `check_model.py`, M12 to M24 |
+| `audit_report_only` | own: `check_links.py`, P1 to P5 |
+| `plan_audit_fixes`, `apply_audit_fixes`, `list_autofix_rules`, `repair_broken_references` | own: `edit swap-field`; used: `pbir-utils sanitize` |
+| `validate_measures` | had: `automate_measures.py` tries formulas before creating them; MCP Validate |
+| `run_dax` | had: MCP |
+| `diagnose_data`, `profile_data` | own: `check_data.py`, `--profile` |
+| `compare_live_to_pbip` | own: `what_changed.py --live` |
+| `measure_dependencies`, `column_dependencies`, `search_model` | own: `report_summary.py --field`; had: `build_measure_graph.py` |
+| `model_summary`, `list_tables`, `list_measures`, `list_relationships`, `list_hierarchies`, `list_partitions`, `list_perspectives`, `list_roles`, `get_object`, `get_power_query` | had: `extract_model.py`, MCP |
+| `create_measure`, `update_measure`, `delete_measure`, `create_calculated_column`, `create_calculated_table`, `create_hierarchy`, `create_relationship`, `set_relationship_direction`, `set_column_visibility`, `hide_columns`, `set_storage_mode`, `update_power_query`, `add_table_from_file`, `add_table_from_source` | had: MCP |
+| `rename_measure` | had: `rename_field.py` |
+| `disable_auto_date_time` | had: M9 points it out; one setting in Power BI Desktop |
+| `document_model`, `generate_technical_documentation` | had: `document_measures.py`, `build_measure_graph.py` |
+| `document_report_layout`, `list_report_pages`, `list_visuals`, `get_visual`, `list_bookmarks` | own: `report_summary.py` |
+| `backup_pbip_project`, `list_pending_journals`, `inspect_journal`, `recover_from_journal`, `purge_backups` | had: `backup.py`, which keeps the last 50 |
+| `plan_change`, `apply_plan` | own: `report_tool.py` shows the result before `--apply` |
+| `create_page_from_spec`, `apply_page_spec`, `validate_page_spec`, `preview_page_spec`, `diff_page_spec`, `preview_spec_html` | own: `report_tool.py steps`; used: `wireframe` |
+| `generate_page_spec`, `validate_generated_page` | no: belongs to its own page format |
+| `create_visual`, `delete_visual`, `set_visual_title`, `set_visual_filter`, `update_visual_position`, `set_conditional_format`, `set_color_from_field`, `create_bookmark`, `delete_bookmark`, `delete_page`, `add_custom_visual`, `report_capabilities` | used: `pbi visual`, `filters`, `format`, `bookmarks`, `report`; `ms catalog` |
+| `rename_page`, `duplicate_page`, `duplicate_visual`, `replace_visual_field`, `copy_visual_format`, `align_visuals`, `distribute_visuals`, `set_visual_z_order`, `add_image_resource` | own: `edit` |
+| `reorder_pages`, `apply_theme`, `list_themes` | used: `pbir-utils set-page-order`, `set-theme`; `pbi report get-theme` |
+| `arrange_visuals`, `normalize_page_layout`, `normalize_report`, `reflow_pages`, `detect_layout_issues` | had: `sync_layout.py`, `check_report_design.py`, by the project's own rules |
+| `export_report_content` | own: `compare_values.py export` |
+| `export_excel`, `export_page_html`, `generate_pdf_report` | no: Power BI exports these itself; CSV with `compare_values.py export` |
+| `check_contract`, `define_port_contract` | no: about files of other programs. Expected numbers: `compare_values.py known` |
+| `create_html_visual` | no: design |
+| `list_design_systems`, `apply_design_system`, `list_page_presets`, `page_building_blocks`, `compose_page`, `build_dashboard`, `build_evm_page`, `build_executive_page`, `generate_report_page`, `propose_dashboard`, `define_brief`, `get_brief` | no: they decide what a report shows and how it looks |
+| `sharepoint_download_folder`, `sharepoint_list_folder` | no: not part of building a dashboard |
 
 ## PBI-Inspector (MIT)
 
@@ -115,3 +137,7 @@ The rule sets in that project hold 125 rules, 71 of them from Microsoft's Analys
 | DirectQuery, aggregations, provider partitions, data sources, dynamic row-level security | no: for models that are not imported |
 | Merging, removing duplicates and buffering in Power Query (12 rules) | no: usual and correct steps; only slow at refresh |
 | Empty perspectives and calculation groups | no: they do nothing, and Power BI Desktop shows them |
+
+## Not Yet Tried with an Open Report
+
+Written and tested with made-up answers, but not yet run against Power BI Desktop: `compare_values.py`, `check_data.py`, `what_changed.py --live`, `check_all.py --live`, and reloading after `report_tool.py --apply`. In MCP: queries with metrics, traces, transactions and refresh.

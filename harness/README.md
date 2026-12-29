@@ -354,7 +354,9 @@ python harness\scripts\what_changed.py "source\<report>.Report" --live          
 python harness\scripts\check_structure.py "source\<report>.Report"                   # new structure errors since the last commit
 ```
 
-`check_structure.py` runs Microsoft's report validator, and checks the TMDL files itself: names that exist twice (T1), formulas and relationships that name something missing (T2), passwords written in a query (T3). The validator also objects to things that work in Desktop, so only problems that are new since the last commit count; `--all` shows the rest.
+`check_structure.py` runs Microsoft's report validator, and checks the TMDL files itself: names that exist twice (T1), formulas and relationships that name something missing (T2), passwords written in a query (T3), descriptions on relationships (T4). It also lets the bundled modeling server read the model, which finds whatever else would keep Power BI from opening it (T5), and looks for missing or undeclared pictures and themes (FILE). The validator also objects to things that work in Desktop, so only problems that are new since the last commit count; `--all` shows the rest.
+
+`python harness\scripts\check_all.py "source\<report>.Report"` runs every check that works on files at once, with a summary at the end; `--live` adds those that ask the open report.
 
 ### Editing with `report_tool.py`
 

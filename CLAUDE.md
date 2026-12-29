@@ -14,6 +14,7 @@
 - Copy pages, add or change visuals, fields, filters, bookmarks, pictures and interactions with `python harness/scripts/report_tool.py <Name.Report> ...` (preview first, then `--apply`), not by writing JSON; the commands are in `harness/README.md`. Cards, headers and sizes keep their own scripts. Ask before `sanitize`, `delete`, `bulk-delete` or adding `--force`.
 - After editing report or model files by hand, run `python harness/scripts/check_structure.py <Name.Report>` before reloading and fix every `LỖI`.
 - Before changing the formula of a measure that is in use, run `python harness/scripts/compare_values.py save <Name.Report>` with the report open; afterwards `check` with `--expect` for the measures meant to change, and explain every other difference.
+- Before handing over a report, run `python harness/scripts/check_all.py <Name.Report>` (`--live` with the report open) and fix every `LỖI`.
 - When numbers look wrong, or after adding a table or relationship, run `python harness/scripts/check_data.py <Name.Report>` with the report open and tell the user what it finds.
 - Rename measures, columns, hierarchies and tables only with `python harness/scripts/rename_field.py <Name.Report> --rename <old> <new>` (preview first, then `--apply`), never by find and replace. Then update the `harness.json` settings it lists.
 - After adding or moving visuals, run `python harness/scripts/tab_order.py <Name.Report>` (preview first, then `--apply`).

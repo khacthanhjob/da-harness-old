@@ -14,12 +14,13 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 
-DEFAULT_MCP_EXE = (
+# PBI_MCP_EXE: another copy of the server, such as the one for Linux from npm, which reads model files only.
+DEFAULT_MCP_EXE = Path(os.environ.get("PBI_MCP_EXE") or (
     Path(__file__).resolve().parent.parent
     / "tools"
     / "powerbi-modeling-mcp"
     / "powerbi-modeling-mcp.exe"
-)
+))
 
 
 class PowerBIMCPClient:

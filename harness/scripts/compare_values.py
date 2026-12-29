@@ -273,6 +273,9 @@ def main() -> int:
         if args.command == "save":
             file.parent.mkdir(parents=True, exist_ok=True)
             file.write_text(json.dumps(now, ensure_ascii=False), encoding="utf-8")
+            for name, value in now["measures"].items():
+                if isinstance(value, dict):
+                    print(f"  NHẮC [{name}] đang báo lỗi: {value['error']}")
             print(f"Đã lưu số của {len(measures)} measure và {len(now['visuals'])} visual vào {file}")
             return 0
         return 1 if report_differences(json.loads(file.read_text(encoding="utf-8")), now, expected, args.all) else 0

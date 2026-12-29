@@ -3,6 +3,7 @@
 Usage: python harness/scripts/report_summary.py <report.pbix | Name.Report> [<another> ...] [--page <page>] [--field <text>]
        python harness/scripts/report_summary.py <Name.Report> [<another report of the same model> ...] --unused-columns
 Every visual: id, type, left,top,width,height, title, fields, and whether it is hidden, filtered or leads somewhere.
+--field also lists the measures, columns and relationships of the model that use it.
 --field: only visuals and filters that use a field with this text in its name, also in formatting and sorting.
 """
 from __future__ import annotations
@@ -83,6 +84,30 @@ def summary(parts: ReportParts, page: str = "", field: str = "") -> List[str]:
     return lines
 
 
+def used_in_model(model: Path, field: str) -> List[str]:
+    """What in the model names a table, column or measure with this text."""
+    texts = read_folder(model)
+    names = names_in(texts)
+    found = []
+    for _, formula, text in iter_dax(texts):
+        hits = {n.name for n in read_dax(text, set(names)).names if field.casefold() in n.name.casefold()}
+        if hits:
+            found.append(f"{formula.owner}: {', '.join(sorted(hits))}")
+    for text in texts.values():
+        ends: List[str] = []
+        for line in scan(text)[0]:
+            value = text[line.start:line.end].strip()
+            if line.kind == "sortByColumn" and field.casefold() in value.casefold():
+                found.append(f"thứ tự sắp xếp trong bảng {line.table}: {value}")
+            if line.kind in ("fromColumn", "toColumn"):
+                ends.append(value)
+                if len(ends) == 2:
+                    if any(field.casefold() in end.casefold() for end in ends):
+                        found.append(f"quan hệ {ends[0]} - {ends[1]}")
+                    ends = []
+    return list(dict.fromkeys(found))
+
+
 def unused_columns(reports: List[ReportParts], model: Path) -> List[str]:
     """Columns that no report, formula, relationship, hierarchy or sort order uses."""
     texts = read_folder(model)
@@ -138,6 +163,9 @@ def main() -> int:
             if len(args.reports) > 1:
                 print(f"\n# {report.name}")
             print("\n".join(lines).strip() or f"Không có gì dùng {args.field}")
+        model = model_folder(args.reports[0]) if args.field and args.reports[0].is_dir() else None
+        for index, line in enumerate(used_in_model(model, args.field) if model else []):
+            print(("\n## Trong model\n" if not index else "") + f"  {line}")
         if args.unused_columns:
             report = args.reports[0]
             model = model_folder(report)

@@ -12,7 +12,7 @@ import check_data  # noqa: E402
 from check_card_values import query_rows  # noqa: E402
 from compare_values import LIMIT, check_known, differing, export, read_known, report_differences, totals, users_of, visual_rows  # noqa: E402
 from report_parts import load_parts  # noqa: E402
-from report_summary import summary, unused_columns  # noqa: E402
+from report_summary import summary, unused_columns, used_in_model  # noqa: E402
 from test_old_state import make_project  # noqa: E402
 from what_changed import live_changes  # noqa: E402
 
@@ -99,6 +99,12 @@ class CompareValuesTest(unittest.TestCase):
         text = (table.read_text(encoding="utf-8") + extra).replace("column Sorted\n", "column Sorted\n\t\tsortByColumn: Order\n")
         table.write_text(text + "\n\tmeasure M = MAX('Table A'[Shown])\n", encoding="utf-8")
         self.assertEqual(unused_columns([load_parts(self.report)], self.model), ["Table A[Unused]", "Table A[Sorted]"])
+
+    def test_where_the_model_uses_a_field(self):
+        file = self.model / "definition/relationships.tmdl"
+        file.write_text("relationship r1\n\tfromColumn: 'Table A'.'Column A'\n\ttoColumn: B.C\n", encoding="utf-8")
+        self.assertEqual(used_in_model(self.model, "column a"), ["measure Measure A: Column A", "quan hệ 'Table A'.'Column A' - B.C"])
+        self.assertEqual(used_in_model(self.model, "Measure A"), ["measure Measure B: Measure A"])
 
     def test_the_open_model_against_the_files(self):
         live = self.report.parent / "live"

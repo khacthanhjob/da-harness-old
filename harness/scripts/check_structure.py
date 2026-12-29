@@ -9,6 +9,10 @@ Model (TMDL):
   T1  a table, or a name within one table, or a measure name, that exists twice
   T2  a formula or relationship that names a table, column or measure the model does not have
   T3  a password or token written in a query. The value is never printed
+  T4  a description on a relationship, which keeps Power BI from opening the model
+  T5  Microsoft's modeling server cannot read the model, so Power BI cannot either
+Files:
+  FILE  pictures and themes that report.json names and that are missing, or that are there without being named
 Microsoft's validator also objects to things that work in Desktop. That is why only problems that are new since the
 last commit count; --since compares with something else, --all shows everything. A report outside git: everything.
 Exit code: 0 = no new errors, 1 = new errors, 2 = could not check.
@@ -27,6 +31,7 @@ from pathlib import Path
 from typing import Any, Dict, Iterator, List, NamedTuple, Optional, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import pbi_mcp_client  # noqa: E402
 from check_model import ERROR, WARN  # noqa: E402
 from old_state import is_committed, old_report  # noqa: E402
 from project_config import HARNESS_DIR, ConfigError, load_config  # noqa: E402
@@ -164,6 +169,9 @@ def model_problems(model: Path, base: Path) -> List[Problem]:
         if path.parent.name == "cultures":
             continue
         lines, formulas = scan(text)
+        # A relationship cannot have a description, and Power BI then refuses to open the whole model.
+        for match in re.finditer(r"(?m)^[ \t]*///.*\r?\n(?=[ \t]*relationship\b)", text):
+            found.append(Problem(ERROR, "T4", file, f"mô tả /// đặt trước quan hệ làm model không mở được: {match.group().strip()[:80]}"))
         for line in lines:
             if line.is_ref:
                 continue
@@ -190,6 +198,41 @@ def model_problems(model: Path, base: Path) -> List[Problem]:
     return found
 
 
+def opening_problem(model: Path, base: Path) -> Optional[Problem]:
+    """Let Microsoft's modeling server read the files as Power BI would; needs no open Power BI Desktop."""
+    if not pbi_mcp_client.DEFAULT_MCP_EXE.is_file() or not (model / "definition").is_dir():
+        return None
+    try:
+        with pbi_mcp_client.PowerBIMCPClient(readonly=True) as client:
+            request = {"operation": "ConnectFolder", "folderPath": str((model / "definition").resolve())}
+            client.call_tool("connection_operations", {"request": request})
+    except TimeoutError:
+        return None
+    except (OSError, RuntimeError) as error:
+        text = str(error).split(", 'operation':")[0].replace("\\n", " ").replace("\\t", " ")
+        if "ConnectFolder" not in text and "TMDL" not in text.upper():
+            return None  # the server itself did not start
+        return Problem(ERROR, "T5", short(model, base), f"Power BI sẽ không mở được model này: {' '.join(text.split())[:500]}")
+    return None
+
+
+def resource_problems(report: Path, base: Path) -> List[Problem]:
+    """Files that report.json names and that are not there, and the other way round."""
+    settings = report / "definition/report.json"
+    data = json.loads(settings.read_text(encoding="utf-8-sig"))
+    folder, found = report / "StaticResources", []
+    named = {(folder / p["name"] / i["path"]) for p in data.get("resourcePackages", [])
+             if p.get("name") and p.get("type") != "CustomVisual" for i in p.get("items", []) if i.get("path")}
+    for path in sorted(named):
+        if not path.is_file():
+            found.append(Problem(ERROR, "FILE", short(settings, base), f"thiếu file {short(path, folder)}"))
+    known = {str(p).casefold() for p in named}
+    for path in sorted((folder / "RegisteredResources").glob("*")):
+        if path.is_file() and str(path).casefold() not in known:
+            found.append(Problem(WARN, "FILE", short(path, base), "file chưa được khai báo trong report.json nên Power BI không thấy"))
+    return found
+
+
 def problems_of(report: Path, with_model: bool = True, with_report: bool = True) -> Tuple[List[Problem], bool]:
     """All problems, and whether Microsoft's validator was used."""
     report = report.resolve()
@@ -198,6 +241,8 @@ def problems_of(report: Path, with_model: bool = True, with_report: bool = True)
     theirs = microsoft_problems(report) if with_report and not broken else []
     if theirs is not None and not broken:
         found = [p for p in found if p.code != BASIC]  # theirs would only repeat it
+    if with_report and not broken:
+        found += resource_problems(report, report.parent)
     model = model_folder(report) if with_model else None
     if model:
         found += model_problems(model, report.parent)
@@ -254,6 +299,9 @@ def main() -> int:
         if since:
             with old_report(args.report, since, config) as old:
                 problems = new_problems(problems_of(old)[0], problems)
+        model = model_folder(args.report)
+        refused = opening_problem(model, args.report.resolve().parent) if model else None
+        problems += [refused] if refused else []
     except (OSError, ConfigError, ValueError, KeyError, RuntimeError, subprocess.TimeoutExpired) as error:
         print(f"Không kiểm tra được: {error}", file=sys.stderr)
         return 2

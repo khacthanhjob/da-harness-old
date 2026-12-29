@@ -58,6 +58,23 @@ class CheckStructureTest(unittest.TestCase):
         file.write_text("relationship r1\n\tfromColumn: 'Table A'.'Column A'\n\ttoColumn: 'Table A'.Gone\n", encoding="utf-8")
         self.assertEqual([c for c, _ in self.model("")], ["T2"])
 
+    def test_a_description_on_a_relationship(self):
+        file = self.root / "A.SemanticModel/definition/relationships.tmdl"
+        file.write_text("/// Note\nrelationship r1\n\tfromColumn: 'Table A'.'Column A'\n\ttoColumn: 'Table A'.'Column A'\n", encoding="utf-8")
+        self.assertEqual([c for c, _ in self.model("")], ["T4"])
+
+    def test_missing_and_undeclared_files(self):
+        items = [{"name": "a.png", "path": "a.png", "type": "Image"}]
+        packages = [{"name": "RegisteredResources", "type": "RegisteredResources", "items": items}]
+        (self.report / "definition/report.json").write_text(json.dumps({"resourcePackages": packages}))
+        folder = self.report / "StaticResources/RegisteredResources"
+        folder.mkdir(parents=True)
+        (folder / "b.png").write_bytes(b"x")
+        self.assertEqual([p.level for p in check_structure.resource_problems(self.report, self.root)], ["LỖI", "NHẮC"])
+        (folder / "a.png").write_bytes(b"x")
+        (folder / "b.png").unlink()
+        self.assertEqual(check_structure.resource_problems(self.report, self.root), [])
+
     def test_a_password_is_found_but_not_shown(self):
         found = self.model('\n\tpartition P = m\n\t\tsource = Web.Contents("u", [Headers=[Password="abcd1234"]])\n')
         self.assertEqual([c for c, _ in found], ["T3"])
