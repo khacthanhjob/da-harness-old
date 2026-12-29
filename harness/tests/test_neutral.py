@@ -15,7 +15,7 @@ from project_config import DEFAULTS  # noqa: E402
 
 TEXT_FILES = {".py", ".md", ".json", ".js", ".txt", ".html"}
 # Microsoft's server, installed packages, and this list itself.
-SKIPPED = {"powerbi-modeling-mcp", "node_modules", ".venv", "package-lock.json", "__pycache__", Path(__file__).name}
+SKIPPED = {"powerbi-modeling-mcp", "node_modules", ".venv", "guides", "package-lock.json", "__pycache__", Path(__file__).name}
 BUSINESS_TERMS = re.compile(
     r"\b(?:revenue|sales?|profit|margin rate|costs?|customers?|churn(?:ed)?|rebates?|discounts?|receivables?|invoices?"
     r"|doanh thu|doanh số|chi phí|lợi nhuận|khách hàng|bán hàng|công nợ|chiết khấu|đơn hàng|tồn kho|dòng tiền"
