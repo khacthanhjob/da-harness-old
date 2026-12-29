@@ -94,7 +94,7 @@ Quy tắc chung cho mọi dashboard: cách trình bày, không phải nội dung
   Script ước lượng theo tiêu đề và cỡ chữ, không đọc số liệu; sau khi chạy thì chụp lại trang để nhìn.
 - **L15.** Nhóm nút lọc: **bấm một nút là lọc ngay nút đó**, bấm lại để bỏ lọc. Khi không lọc, các nút không sáng; nút sáng luôn là nút đang lọc.
   - Báo cáo nào cần mọi nút sáng khi không lọc thì đặt `header.selectAllButton` thành chữ của nút chọn tất cả, ví dụ `"All"`. Đổi lại, muốn xem riêng một nút phải bấm hai lần: bấm All để tắt hết, rồi bấm nút đó. Vì vậy chỉ bật khi được yêu cầu.
-- **L16.** Chỉ số con của card mặc định nằm **dưới** số chính. Được đặt ở **bên phải** để card thấp hơn, với điều kiện **không mất thông tin**:
+- **L16.** Chỉ số con của card nằm ở **bên phải** số chính khi đủ chỗ, để card thấp và ít khoảng trống; không đủ chỗ thì nằm **dưới**. Đặt bên phải với điều kiện **không mất thông tin**:
 
   ```text
   ┌──────────────────────────────────────────────────────┐
@@ -103,7 +103,7 @@ Quy tắc chung cho mọi dashboard: cách trình bày, không phải nội dung
   └──────────────────────────────────────────────────────┘
   ```
 
-  - **Đủ chỗ:** phần dòng phụ rộng ít nhất **390 px** (đổi ở `cardRowWidth`), số chính đủ cho 10 ký tự và cho tên chỉ số. Cộng lại, mỗi ô cần khoảng **585 px**, nên một hàng rộng hết trang đặt được 3 ô. Đủ cao cho mọi dòng phụ: 20 px cộng 22 px mỗi dòng.
+  - **Đủ chỗ:** phần dòng phụ rộng ít nhất **390 px** (đổi ở `cardRowWidth`), số chính đủ cho 10 ký tự và cho tên chỉ số. Cộng lại, mỗi ô cần khoảng **585 px**, nên một hàng rộng hết trang đặt được 3 ô; nhiều hơn thì chia 2 hàng (L18). Đủ cao cho mọi dòng phụ: 20 px cộng 22 px mỗi dòng.
   - **Không để trống giữa số chính và dòng phụ:** Power BI mặc định chia đôi ô. `build_card.py` chỉ cho số chính vừa đủ chỗ (**Callout size**, thường 25–30%), phần còn lại cho dòng phụ, và canh dòng phụ vào giữa chiều cao.
   - **Card rộng vừa nội dung:** ô không rộng quá 1,35 lần mức cần. Ít ô thì thu hẹp card và đặt visual khác bên cạnh, không kéo card ra hết trang. Card mới tự có độ rộng này. Chiều cao 76 px là đủ cho 2 dòng phụ.
   - **Giữ nguyên nội dung:** vẫn đủ mọi dòng phụ, mỗi dòng đủ kỳ, giá trị, thay đổi kèm mũi tên và màu. Không bỏ dòng, bỏ phần nào, viết tắt hay giảm cỡ chữ để cho vừa.
@@ -117,6 +117,24 @@ Quy tắc chung cho mọi dashboard: cách trình bày, không phải nội dung
   4. **Chart đường:** để trục giá trị tự chọn điểm bắt đầu, không ép về 0, để đường dùng hết chiều cao. Chart cột và thanh vẫn bắt đầu từ 0.
 
   Không lấp chỗ trống bằng cách phóng to chữ, thêm hình trang trí hay chart không trả lời câu hỏi nào. Không thu đến mức chữ bị cắt hoặc phải cuộn. Biểu đồ tròn chỉ tính chiều cao. Chừa chỗ nếu dữ liệu sắp có thêm dòng hoặc nhóm.
+- **L18.** Nhóm card **ưu tiên cách xếp ít khoảng trống nhất**. Từ 4 ô trở lên mà một hàng không đủ chỗ đặt chỉ số con bên phải thì chia thành **2 hàng song song, số ô bằng nhau**:
+
+  ```text
+  ┌──────────────────────────┐ ┌──────────────────────────┐ ┌─────────────┐
+  │ Chỉ số A   LM: ...       │ │ Chỉ số B   LM: ...       │ │             │
+  │ 1.4 tỷ     LY: ...       │ │ 1.6 tr     LY: ...       │ │ Visual khác │
+  └──────────────────────────┘ └──────────────────────────┘ │ bằng mép    │
+  ┌──────────────────────────┐ ┌──────────────────────────┐ │ trên của    │
+  │ Chỉ số C   LM: ...       │ │ Chỉ số D   LM: ...       │ │ nhóm card   │
+  │ 65.6%      LY: ...       │ │ 302,363    LY: ...       │ │             │
+  └──────────────────────────┘ └──────────────────────────┘ └─────────────┘
+  ```
+
+  - **Thứ tự chọn:** một hàng, chỉ số con bên phải → hai hàng đều, bên phải → một hàng, ở dưới → hai hàng đều, ở dưới. Lấy cách đầu tiên đủ chỗ theo L16. Trang rộng 1920 px: 1–3 ô một hàng, 4 ô thành 2 × 2, 6 ô thành 2 × 3.
+  - **Đều nhau:** hai hàng có cùng số ô, mọi ô cùng kích thước. Số ô lẻ (5, 7) thì không chia 2 hàng; nên thêm hoặc bớt một chỉ số.
+  - **Một visual cho cả nhóm:** hai hàng nằm trong cùng một card dạng lưới để luôn thẳng hàng, không ghép hai card rời.
+  - **Dùng chỗ còn lại:** nhóm 2 × 2 không kéo ra hết trang. Đặt chart quan trọng bên cạnh, thẳng mép trên với nhóm card; mép phải của nhóm card thẳng với chart ngay bên dưới.
+  - `build_card.py` tự chọn khi tạo card mới; ép cách khác bằng `--sub-position` và `--lines`. Card đã có thì giữ nguyên cho tới khi chạy với một trong hai tuỳ chọn này.
 - Lề trang 24 px. Trang cao hơn màn hình thì đặt **View > Page view > Fit to width** để cuộn dọc mà chữ không bị thu nhỏ.
 - Các KPI cùng hàng có cùng kích thước. Bộ lọc nằm cùng một chỗ trên mọi trang.
 - Mỗi trang trả lời một câu hỏi chính; chart quan trọng nhất lớn nhất và nằm phía trên bên trái.
@@ -181,7 +199,7 @@ Khoảng cách **giữa** các visual luôn giữ (L6); khoảng trắng **bên 
 | Khe giữa các cột, thanh | 25% | `chartSpace`: `barGap` |
 | Lề trong của card; giữa số chính và dòng phụ | 10 và 14 px; 4 px | `compactCards` |
 
-- Card cao vừa nội dung: khoảng 96 px cộng 22 px cho mỗi dòng phụ (cỡ chữ mặc định); chỉ số con ở bên phải (L16) thì 76 px cho 2 dòng, 86 px cho 3 dòng. Card cũ còn trống phía dưới thì giảm chiều cao rồi kéo các visual bên dưới lên.
+- Card cao vừa nội dung: khoảng 96 px cộng 22 px cho mỗi dòng phụ (cỡ chữ mặc định); chỉ số con ở bên phải (L16) thì 76 px cho 2 dòng, 86 px cho 3 dòng. Nhóm card 2 hàng (L18): gấp đôi, cộng 12 px, tức 164 px cho 2 dòng. Card cũ còn trống phía dưới thì giảm chiều cao rồi kéo các visual bên dưới lên.
 - Bỏ tên trục khi tên chart đã nói rõ, bỏ chú giải khi chỉ có một chuỗi dữ liệu. Đã gắn nhãn số cho mọi điểm thì ẩn trục giá trị.
 - Phần trống do dữ liệu ít hoặc khung quá lớn: xem L17.
 - Không giảm đến mức chữ bị cắt "..." hoặc nhãn đè nhau; khi đó nới rộng visual.

@@ -10,7 +10,7 @@ Mở `source/Design mẫu.pbip`. Lần mở đầu tiên Power BI tự tính d�
 | --- | --- |
 | Tổng quan | Một trang đầy đủ: đầu trang, bộ lọc, hàng card, xu hướng, xếp hạng, bảng |
 | Biểu đồ | Cột kèm đường kế hoạch, cột nhóm, vành khuyên, thanh 100%, phân tán |
-| Card | Chỉ số con ở dưới khi có 4 ô, ở bên phải khi có 3 ô trở xuống (L16) |
+| Card | 4 ô chia 2 hàng đều nhau (L18); 1–3 ô trên một hàng, chỉ số con ở bên phải; một ô hẹp hơn thì chỉ số con ở dưới (L16) |
 | Bảng | Bảng có cột bổ nghĩa (L7), ma trận hai cấp; hai visual thấp xếp chồng cho bằng một visual cao (L17) |
 | Thử nghiệm | Để trống. Thử ở đây, xong thì xoá |
 
