@@ -173,5 +173,24 @@ class ReportToolTest(unittest.TestCase):
                 report_tool.steps_of(words)
 
 
+
+class GuideTest(unittest.TestCase):
+    def test_parts_in_order_and_only_the_reviewed_text(self):
+        texts = {"topic-part-02.md": b"second", "topic.md": b"first"}
+        with tempfile.TemporaryDirectory() as temp, mock.patch.object(report_tool, "GUIDES", Path(temp) / "guides"), \
+                mock.patch.object(report_tool, "guide_files", return_value={
+                    name: report_tool.hashlib.sha256(text).hexdigest() for name, text in texts.items()}), \
+                mock.patch.object(report_tool, "fetch", side_effect=lambda url: texts[url.rsplit("/", 1)[1]]) as fetch:
+            self.assertEqual(report_tool.guide(), "topic")
+            self.assertTrue(report_tool.guide("topic").endswith("first\n\nsecond"))
+            report_tool.guide("topic")
+            self.assertEqual(fetch.call_count, 2)  # kept for the next time
+            (Path(temp) / "guides/topic.md").write_bytes(b"changed")
+            with self.assertRaisesRegex(ValueError, "checksum"):
+                report_tool.guide("topic")
+            with self.assertRaisesRegex(ValueError, "no guide"):
+                report_tool.guide("other")
+
+
 if __name__ == "__main__":
     unittest.main()

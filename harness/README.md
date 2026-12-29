@@ -354,7 +354,7 @@ python harness\scripts\what_changed.py "source\<report>.Report" --live          
 python harness\scripts\check_structure.py "source\<report>.Report"                   # new structure errors since the last commit
 ```
 
-`check_structure.py` runs Microsoft's report validator, and checks the TMDL files itself: names that exist twice (T1), formulas and relationships that name something missing (T2), passwords written in a query (T3), descriptions on relationships (T4). It also lets the bundled modeling server read the model, which finds whatever else would keep Power BI from opening it (T5), and looks for missing or undeclared pictures and themes (FILE). The validator also objects to things that work in Desktop, so only problems that are new since the last commit count; `--all` shows the rest.
+`check_structure.py` runs Microsoft's report validator, and checks the TMDL files itself: names that exist twice (T1), formulas and relationships that name something missing (T2), passwords written in a query (T3), descriptions on relationships (T4). It also lets the bundled modeling server read the model, which finds whatever else would keep Power BI from opening it (T5), and looks for missing or undeclared pictures and themes (FILE), page folders that Power BI skips and paths that are too long for Windows (NAME), and data or personal settings that ended up in git (DATA). The validator also objects to things that work in Desktop, so only problems that are new since the last commit count; `--all` shows the rest.
 
 `python harness\scripts\check_all.py "source\<report>.Report"` runs every check that works on files at once, with a summary at the end; `--live` adds those that ask the open report.
 
@@ -389,6 +389,7 @@ python harness\scripts\report_tool.py "source\<report>.Report" pbi visual add --
 | Another theme file; name the file like the `name` in it | `pbir-utils set-theme --theme-file <file.json>` with a full path |
 | Lists as CSV | `pbir-utils extract-metadata <file.csv>` with a full path |
 | Roles of a visual type, names of formatting properties | `ms catalog describe <type>`, `ms formatting search <type> <text>` |
+| How a table, slicer, card, bookmark, conditional format ... is written in the files | `report_tool.py guide` lists the topics, `report_tool.py guide <topic>` shows one (Microsoft's text, fetched once, checked by checksum) |
 | See the layout without Power BI Desktop | `wireframe <file.html> --page "<page>"` |
 
 The tools are [pbi-cli](https://github.com/MinaSaad1/pbi-cli) and [pbir-utils](https://github.com/akhilannan/pbir-utils) from PyPI and Microsoft's [report authoring CLI](https://www.npmjs.com/package/@microsoft/powerbi-report-authoring-cli) from npm, all under the MIT license, in fixed versions and in their own folders under `harness/tools`. They are installed, not copied into the harness. Commands that open servers or steer Power BI Desktop are left out: `desktop_bridge.py` does that without taking the screen. For models use `powerbi-modeling-mcp`. [SOURCES.md](SOURCES.md) lists, function by function, what was taken from where and what was not.

@@ -12,6 +12,8 @@ Model (TMDL):
   T4  a description on a relationship, which keeps Power BI from opening the model
   T5  Microsoft's modeling server cannot read the model, so Power BI cannot either
 Files:
+  NAME  a page folder that Power BI skips without a word, or a path that is too long for Windows
+  DATA  the data or personal settings of Desktop are in git; a query change that is waiting in Desktop
   FILE  pictures and themes that report.json names and that are missing, or that are there without being named
 Microsoft's validator also objects to things that work in Desktop. That is why only problems that are new since the
 last commit count; --since compares with something else, --all shows everything. A report outside git: everything.
@@ -38,6 +40,7 @@ from project_config import HARNESS_DIR, ConfigError, load_config  # noqa: E402
 from tmdl import DAX, M, NAME, Names, model_folder, names_in, read_dax, read_folder, scan, unquote  # noqa: E402
 
 CLI = HARNESS_DIR / "tools/pbir-validator/node_modules/@microsoft/powerbi-report-authoring-cli/dist/cli.js"
+MAX_PATH = 260
 INSTALL = "npm ci --prefix harness/tools/pbir-validator --ignore-scripts"
 BASIC = "BASIC"  # also found by Microsoft's tool
 UNREACHABLE = "PBIR_SCHEMA_UNREACHABLE"
@@ -233,6 +236,26 @@ def resource_problems(report: Path, base: Path) -> List[Problem]:
     return found
 
 
+def folder_problems(report: Path, base: Path) -> List[Problem]:
+    """What Power BI ignores or trips over without saying so."""
+    found = []
+    for page in sorted((report / "definition/pages").glob("*/page.json")):
+        if not re.fullmatch(r"[A-Za-z0-9_-]+", page.parent.name):
+            found.append(Problem(ERROR, "NAME", short(page, base), "Power BI skips this page: the folder name may only have letters, digits, _ and -"))
+    model = model_folder(report)
+    folders = [folder for folder in (report, model) if folder]
+    longest = max((path for folder in folders for path in folder.rglob("*")), key=lambda path: len(str(path)), default=report)
+    if len(str(longest)) >= MAX_PATH:
+        found.append(Problem(WARN, "NAME", short(longest, base), f"path of {len(str(longest))} characters; Windows allows {MAX_PATH - 1}. Use a shorter folder"))
+    if model and (model / ".pbi/unappliedChanges.json").is_file():
+        found.append(Problem(WARN, "DATA", short(model, base), "query changes are waiting to be applied in Power BI Desktop and win over changes made in the files"))
+    listed = subprocess.run(["git", "ls-files", "-z", "--", *map(str, folders)], cwd=base, capture_output=True) if shutil.which("git") else None
+    for name in listed.stdout.decode("utf-8", "replace").split("\0") if listed and not listed.returncode else []:
+        if name.endswith((".pbi/cache.abf", ".pbi/localSettings.json")):
+            found.append(Problem(WARN, "DATA", name, "is in git, but holds " + ("the data of the report" if name.endswith("abf") else "personal settings")))
+    return found
+
+
 def problems_of(report: Path, with_model: bool = True, with_report: bool = True) -> Tuple[List[Problem], bool]:
     """All problems, and whether Microsoft's validator was used."""
     report = report.resolve()
@@ -242,7 +265,7 @@ def problems_of(report: Path, with_model: bool = True, with_report: bool = True)
     if theirs is not None and not broken:
         found = [p for p in found if p.code != BASIC]  # theirs would only repeat it
     if with_report and not broken:
-        found += resource_problems(report, report.parent)
+        found += resource_problems(report, report.parent) + folder_problems(report, report.parent)
     model = model_folder(report) if with_model else None
     if model:
         found += model_problems(model, report.parent)

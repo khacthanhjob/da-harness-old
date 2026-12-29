@@ -18,6 +18,8 @@ Reviewed function by function. **Used** = their tool runs behind `report_tool.py
 
 What MCP does instead was tried with version 1.0.1 on the TMDL files of the design sample, without Power BI Desktop. Creating or changing worked for tables, field parameters, date tables, columns, measures (also moving and renaming), relationships (also switching on and off), hierarchies, partitions, parameters, calculation groups, calendars, perspectives, roles with their filters, and cultures; exporting worked as TMDL and TMSL. Queries, traces, transactions and refresh need an open model and were not tried there.
 
+Its 13 skills are instructions for the commands above. `power-bi-custom-visuals` and `power-bi-themes` are about design.
+
 ## pbir-utils (MIT)
 
 | Functions | Result |
@@ -29,15 +31,26 @@ What MCP does instead was tried with version 1.0.1 on the TMDL files of the desi
 
 ## Microsoft: skills-for-fabric and its report authoring CLI (MIT)
 
-| Functions | Result |
+| Commands of the CLI | Result |
 | --- | --- |
 | `validate` | used in `check_structure.py` |
 | `catalog`, `formatting`, `expr`, `text`, `preview-*` | used as `ms` |
-| Testing a model: structure, data, results, regression, usability | own: `check_structure.py`, `check_data.py`, `compare_values.py`, `check_model.py` |
-| Testing row-level security | own: `check_data.py --roles` |
-| Reviewing a model, finding slow queries | had: `check_model.py`, `time_visuals.py`; rules M12 to M24 added |
-| Report design: archetypes, tones, colors, typography | no: design belongs to the project |
-| Fabric, Spark, lakehouse, pipelines, deployment, migration | no: not part of building a dashboard |
+
+| Skills | Result |
+| --- | --- |
+| `powerbi-report-cli`: authoring, how visuals and settings are written | used: `report_tool.py guide`, 38 files on 22 topics |
+| `powerbi-report-cli`: authoring, preview and screenshots | had: `desktop_bridge.py`, without taking the screen |
+| `powerbi-report-cli`: authoring, version control | had: `backup.py`, `what_changed.py`, git |
+| `powerbi-report-cli`: authoring, color strategy, changing a theme, finding custom visuals; design | no: design belongs to the project |
+| `powerbi-report-cli`: planning | no: what a report shows is for the user to say |
+| `powerbi-report-cli`: management; `semantic-model-authoring`: deploying, permissions, service | no: work in the Power BI service |
+| `semantic-model-authoring`: creating and changing a model | had: MCP, `automate_measures.py`, `rename_field.py` |
+| `semantic-model-authoring`: reviewing a model, standards, DAX | had: `check_model.py`; the rest is design, naming or for models that are not imported |
+| `semantic-model-authoring`: testing a model, roles included | own: `compare_values.py`, `check_data.py`, `check_structure.py` |
+| `semantic-model-authoring`: finding what is slow | own: `time_visuals.py --detail` |
+| `semantic-model-authoring`: files of a project, TMDL | own: `check_structure.py`, NAME, DATA, T1 to T5 |
+| `semantic-model-authoring`: preparing a model for Copilot | no: not part of building a dashboard; M8 points out missing descriptions |
+| `activator-cli`, `azmon-mirroredcatalogs-operations-cli`, `context-authoring-cli`, `databasehub-cli`, `databricks-migration`, `dataflows-cli`, `deployment-pipelines-authoring-cli`, `e2e-medallion-architecture`, `eventhouse-cli`, `eventschemaset-cli`, `eventstream-cli`, `fabric-map-cli`, `fabric-policies-cli`, `fabriciq`, `git-integration-operations-cli`, `hdinsight-migration`, `onelake-catalog-cli`, `ontology-cli`, `pipeline-migration`, `plan-cli`, `project-osmos`, `search-consumption-cli`, `spark-cli`, `sqldb-cli`, `sqldw-cli`, `synapse-migration`, `variable-library-cli` and the estimate of the capacity needed | no: storing, moving, watching or searching data in Fabric, not building a dashboard |
 
 ## horizun-pbi-mcp (Apache-2.0)
 
@@ -96,19 +109,30 @@ All 140 tools, without `pbi_` in front. No code was copied.
 | Own rules in JSON | no: `pbir-rules.yaml` does the same without .NET |
 | Workspaces, pipelines, lakehouses | no: not part of building a dashboard |
 
+Its 5 skills explain these rules and how to run them in a pipeline; `check_all.py` returns an exit code for that.
+
 ## power-bi-agentic-development (GPL-3.0)
 
 Ideas only; no code or text was copied.
 
-| Functions | Result |
+| Skills and hooks | Result |
 | --- | --- |
-| Checks after every edit, validation of TMDL and PBIR | own: `hooks/edit_check.py`, `check_structure.py` |
-| Which reports use a field | own: `report_summary.py` with several reports |
-| Best practice rules for models | see the next table |
+| Hooks that check after every edit | own: `hooks/edit_check.py` |
 | Hooks that block npm, pip or commands | no: Claude Code's own permissions do this |
-| Deneb, SVG, R and Python visuals, themes, report design | no: design |
-| Tabular Editor scripts | no: another program to install; MCP does the edits |
-| Tenant settings, capacity, Spark, paginated reports | no: not part of building a dashboard |
+| `pbip`, `tmdl`, `pbir-format` | own: `check_structure.py`, `hooks/edit_check.py`; how the files are written: `report_tool.py guide` |
+| `pbir-cli`, `create-pbi-report` | had: the same work with `report_tool.py`; their `pbir` program is not needed as well |
+| `connect-pbid` | had: `desktop_bridge.py`, MCP; slow queries: `time_visuals.py --detail` |
+| `dax` | had: `time_visuals.py --detail`, `compare_values.py` to prove that a rewrite gives the same numbers |
+| `review-report` | own: `check_all.py`. Usage and access are only known in the service |
+| `semantic-model`, `organize-semantic-model` | had: MCP, `check_model.py`; naming and folders belong to the project |
+| `lineage-analysis` | own: `report_summary.py` with several reports, for files on disk |
+| `refresh-semantic-model`, `power-query` | had: `desktop_bridge.py refresh`, MCP; the rest runs in the service |
+| `bpa-rules` | own: see the next table |
+| `te-cli`, `te2-cli`, `te-docs`, `c-sharp-scripting` | no: Tabular Editor is another program to install; MCP does the edits |
+| `deneb-visuals`, `powerbi-custom-visuals`, `script-visuals`, `svg-visuals`, `pbi-report-design`, `modifying-theme-json` | no: design |
+| `creating-good-dashboards`, `querying-fabric` | no: for dashboards in Claude, not in Power BI |
+| `paginated-report`, `executing-spark`, `using-duckdb`, `fabric-cli`, `fabric-capacity`, `audit-tenant-settings` | no: not part of building a dashboard |
+| `help-me-get-started`, `improve-my-agent-setup` | no: about setting up the assistant |
 
 ## Best Practice Rules for Models
 

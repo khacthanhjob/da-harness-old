@@ -1,6 +1,7 @@
 """Use the report tools of others safely: they work on a copy, and only a checked result is written.
 
   python harness/scripts/report_tool.py install
+  python harness/scripts/report_tool.py guide [<topic>]    how a kind of visual or setting is written (Microsoft, MIT)
   python harness/scripts/report_tool.py <Name.Report> [--apply] [--force] pbi <command ...>          (pbi-cli, MIT)
   python harness/scripts/report_tool.py <Name.Report> [--apply] [--force] pbir-utils <command ...>   (pbir-utils, MIT)
   python harness/scripts/report_tool.py <Name.Report> [--apply] [--force] edit <command ...>         (see edit_parts.py)
@@ -19,11 +20,13 @@ Without --apply the changes are only shown. A result with new broken links or st
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import shlex
 import subprocess
 import sys
+import urllib.request
 import venv
 from pathlib import Path
 from typing import Dict, List
@@ -38,6 +41,10 @@ HOME = HARNESS_DIR / "tools" / "report-tools"
 VENV = HOME / ".venv"
 BIN = VENV / ("Scripts" if os.name == "nt" else "bin")
 PYTHON = BIN / ("python.exe" if os.name == "nt" else "python")
+GUIDES, GUIDE_LIST = HOME / "guides", HOME / "guides.txt"
+# One fixed state of github.com/microsoft/skills-for-fabric; guides.txt has the checksums of the files taken from it.
+GUIDE_URL = ("https://raw.githubusercontent.com/microsoft/skills-for-fabric/25648a4efe364a302bf07940c8792ea98aab4047/"
+             "skills/powerbi-report-cli/references/authoring/")
 INSTALL = "python harness/scripts/report_tool.py install"
 # Only what works on files. Not: servers, starting a report from nothing, or steering Power BI Desktop, which
 # desktop_bridge.py does without taking the screen.
@@ -70,6 +77,39 @@ def install() -> None:
         subprocess.run([npm, "ci", "--ignore-scripts", "--no-audit", "--no-fund"], check=True,
                        cwd=HARNESS_DIR / "tools" / "pbir-validator",
                        env={**os.environ, "PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD": "1"})
+
+
+def guide_files() -> Dict[str, str]:
+    """File name -> checksum."""
+    rows = (line.split() for line in GUIDE_LIST.read_text(encoding="utf-8").splitlines())
+    return {row[1]: row[0] for row in rows if row}
+
+
+def fetch(url: str) -> bytes:
+    with urllib.request.urlopen(url, timeout=30) as answer:
+        return answer.read()
+
+
+def guide(topic: str = "") -> str:
+    """The guide to a topic, all its parts in order; without a topic, the list of topics."""
+    files = guide_files()
+    topics = sorted({name[:-3].split("-part-")[0] for name in files})
+    if not topic:
+        return "\n".join(topics)
+    if topic not in topics:
+        raise ValueError(f"no guide {topic}; there are: {', '.join(topics)}")
+    parts = []
+    for name in sorted((n for n in files if n[:-3].split("-part-")[0] == topic), key=lambda n: ("-part-" in n, n)):
+        file = GUIDES / name
+        data = file.read_bytes() if file.is_file() else fetch(GUIDE_URL + name)
+        if hashlib.sha256(data).hexdigest() != files[name]:
+            raise ValueError(f"{name} is not the file that was reviewed (wrong checksum)")
+        if not file.is_file():
+            GUIDES.mkdir(exist_ok=True)
+            file.write_bytes(data)
+        parts.append(data.decode("utf-8"))
+    return ("From Microsoft's skills-for-fabric (MIT). It explains how the files are written. For how a report looks and for the "
+            "steps to follow, the rules and scripts of this project count, not this text.\n\n" + "\n\n".join(parts))
 
 
 def page_ids(report: Path) -> Dict[str, str]:
@@ -163,6 +203,9 @@ def main() -> int:
         if words == ["install"]:
             install()
             print("Installed.")
+            return 0
+        if words[0] == "guide" and len(words) < 3:
+            print(guide(*words[1:]))
             return 0
         report, words = Path(words[0]), words[1:]
         apply = force = False

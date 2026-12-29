@@ -75,6 +75,28 @@ class CheckStructureTest(unittest.TestCase):
         (folder / "b.png").unlink()
         self.assertEqual(check_structure.resource_problems(self.report, self.root), [])
 
+    def test_folders_that_power_bi_skips_or_that_are_waiting(self):
+        self.assertEqual(check_structure.folder_problems(self.report, self.root), [])
+        page = self.report / "definition/pages/page a"
+        page.mkdir()
+        (page / "page.json").write_text("{}")
+        (self.root / "A.SemanticModel/.pbi").mkdir()
+        (self.root / "A.SemanticModel/.pbi/unappliedChanges.json").write_text("{}")
+        with mock.patch.object(check_structure, "MAX_PATH", 10):
+            found = check_structure.folder_problems(self.report, self.root)
+        self.assertEqual([(p.level, p.code) for p in found], [("ERROR", "NAME"), ("WARN", "NAME"), ("WARN", "DATA")])
+
+    @unittest.skipUnless(check_structure.shutil.which("git"), "needs git")
+    def test_data_that_is_in_git(self):
+        folder = self.root / "A.SemanticModel/.pbi"
+        folder.mkdir()
+        (folder / "cache.abf").write_bytes(b"x")
+        for command in (["init", "-q"], ["add", "-A", "-f"]):
+            check_structure.subprocess.run(["git", *command], cwd=self.root, check=True)
+        found = check_structure.folder_problems(self.report, self.root)
+        self.assertEqual([p.code for p in found], ["DATA"])
+        self.assertIn("cache.abf", found[0].file)
+
     def test_a_password_is_found_but_not_shown(self):
         found = self.model('\n\tpartition P = m\n\t\tsource = Web.Contents("u", [Headers=[Password="abcd1234"]])\n')
         self.assertEqual([c for c, _ in found], ["T3"])
