@@ -191,10 +191,11 @@ class PowerBIMCPClient:
         # Unwrap MCP content blocks into parsed JSON when possible
         if isinstance(result, dict) and "content" in result:
             is_error = bool(result.get("isError"))
-            texts: List[str] = []
-            for block in result.get("content", []):
-                if isinstance(block, dict) and block.get("type") == "text":
-                    texts.append(block.get("text", ""))
+            blocks = [b for b in result["content"] if isinstance(b, dict)]
+            texts = [b.get("text", "") for b in blocks if b.get("type") == "text"]
+            # Some answers, such as the events of a trace, only come as an embedded file.
+            if not any(texts):
+                texts = [(b.get("resource") or {}).get("text") or "" for b in blocks if b.get("type") == "resource"]
             combined = "\n".join(texts).strip()
             parsed: Any = combined
             if combined:

@@ -131,7 +131,16 @@ class CheckDataTest(unittest.TestCase):
         self.assertEqual(client.request["impersonation"], {"roles": ["Role A"]})
 
     def test_roles(self):
-        self.assertEqual(check_data.roles_in({Path("r.tmdl"): "role 'Role A'\n\tmodelPermission: read\n"}), ["Role A"])
+        class Client:
+            def __init__(self, answer):
+                self.answer = answer
+
+            def call_tool(self, name, arguments):
+                return self.answer
+        self.assertEqual(check_data.roles_in(Client({"data": [{"name": "Role A"}]})), ["Role A"])
+        self.assertEqual(check_data.roles_in(Client({"data": []})), [])
+        with self.assertRaises(RuntimeError):  # not the same as a model without roles
+            check_data.roles_in(Client("no answer"))
         rows = {"": 9, "Part": 4, "All": 9, "None": None}
         with contextlib.redirect_stdout(io.StringIO()) as out:
             odd = check_data.check_roles(["Part", "All", "None"], ["T"], lambda dax, role: [{"[t0]": rows[role]}])

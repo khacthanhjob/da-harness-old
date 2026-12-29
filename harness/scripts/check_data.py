@@ -159,9 +159,12 @@ def print_profile(texts: Dict[Path, str], wanted: List[str], query: Optional[Cal
     return failed
 
 
-def roles_in(texts: Dict[Path, str]) -> List[str]:
-    return [line.name for text in texts.values() for line in scan(text)[0]
-            if line.kind == "role" and line.name and not line.is_ref]
+def roles_in(client: PowerBIMCPClient) -> List[str]:
+    """Roles of the open model: the files may not have a new one yet, or still have a deleted one."""
+    answer = client.call_tool("security_role_operations", {"request": {"operation": "List"}})
+    if not isinstance(answer, dict) or not isinstance(answer.get("data"), list):
+        raise RuntimeError(f"could not read the security roles: {str(answer)[:300]}")
+    return [role["name"] for role in answer["data"]]
 
 
 def check_roles(roles: List[str], tables: List[str], query: Callable[[str, str], List[Dict[str, Any]]]) -> int:
@@ -218,7 +221,7 @@ def main() -> int:
         with PowerBIMCPClient(readonly=True, timeout=240) as client:
             connect_to_model(client, target_name=args.instance or config["reportName"], wait_seconds=15)
             if args.roles:
-                roles = roles_in(texts)
+                roles = roles_in(client)
                 if not roles:
                     print("The model has no security roles.")
                     return 0
