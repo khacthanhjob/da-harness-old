@@ -117,6 +117,24 @@ class ReportToolTest(unittest.TestCase):
         self.assertEqual(found["objects"], {"grid": [{"properties": {"a": 1}}, own]})
         self.assertEqual(found["visualContainerObjects"], {"title": [{"properties": {"size": 9, "text": text("Two")}}]})
 
+    def test_order_and_picture(self):
+        self.run_edit("order", "Page A", "back", "v2")
+        depth = {v.id: v.z for v in load_parts(self.report).visuals}
+        self.assertLess(depth["v2"], depth["v1"])
+        self.run_edit("order", "Page A", "front", "v2")
+        depth = {v.id: v.z for v in load_parts(self.report).visuals}
+        self.assertGreater(depth["v2"], depth["v1"])
+
+        picture = self.root / "logo.png"
+        picture.write_bytes(b"\x89PNG")
+        for _ in range(2):  # the picture itself is kept only once
+            self.assertEqual(self.run_edit("add-image", "Page A", str(picture), "0", "20", "30", "10")[0], 0)
+        parts = load_parts(self.report)
+        self.assertEqual(len(parts.images), 1)
+        self.assertEqual(sum(v.type == "image" for v in parts.visuals), 2)
+        name = next(iter(parts.images))
+        self.assertEqual((self.report / "StaticResources/RegisteredResources" / name).read_bytes(), b"\x89PNG")
+
     def test_steps_from_a_file(self):
         file = self.root / "steps.txt"
         file.write_text('# note\nedit rename-page "Page A" "Page B"\n\npbir-utils extract-metadata C:\\a\\b.csv\n')
@@ -146,7 +164,7 @@ class ReportToolTest(unittest.TestCase):
         command = report_tool.command_for("pbi", ["visual", "list", "--page", "Page A"], self.report)
         self.assertEqual(command[-2:], ["--page", "p1"])
         self.assertEqual(report_tool.command_for("pbi", ["report", "delete-page", "Page A"], self.report)[-1], "p1")
-        for tool, words in (("pbi", ["report", "reload"]), ("pbi", ["measure", "create"]), ("pbir-utils", ["ui"]), ("pbi", [])):
+        for tool, words in (("pbi", ["report", "reload"]), ("pbi", ["measure", "create"]), ("pbir-utils", ["ui"]), ("pbir-utils", ["batch-update", "a"]), ("pbi", [])):
             with self.assertRaises(ValueError):
                 report_tool.command_for(tool, words, self.report)
         self.assertEqual(report_tool.steps_of(["edit", "a", "then", "pbi", "b"]), [["edit", "a"], ["pbi", "b"]])

@@ -82,6 +82,10 @@ def microsoft_problems(report: Path) -> Optional[List[Problem]]:
         for item in group["items"]:
             file = item.get("file") or ""
             message = item["message"].replace(f": {file}", "") if file else item["message"]
+            if code == "PBIR_THEME_FILE_NAME_MISMATCH":
+                names = re.findall(r'"([^"]+)"', message)
+                if len({name.removesuffix(".json") for name in names if name != "name"}) == 1:
+                    continue  # only ".json" is different: Power BI Desktop writes it like this itself
             found.append(Problem(level, code, short(Path(file), base) if file else "", message.replace(str(base) + os.sep, "")))
     return found
 

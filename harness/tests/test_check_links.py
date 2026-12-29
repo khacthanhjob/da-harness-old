@@ -52,6 +52,16 @@ class CheckLinksTest(unittest.TestCase):
         objects = {"columnWidth": [{"properties": {}, "selector": {"metadata": "Table A.Gone"}}]}
         self.assertEqual(set(codes(report(VisualPart("v1", "p1", "tableEx", objects=objects)))), {"U3"})
 
+    def test_pages(self):
+        fields = {"Table A.Measure A": field("Measure", "Table A", "Measure A")}
+        first = VisualPart("v1", "p1", "card", fields=fields)
+        parts = report(first, VisualPart("v2", "p1", "card", fields=fields, keeps_empty=True),
+                       VisualPart("v3", "p1", "card", fields=fields, hidden=True),
+                       page_types={"p1": "Tooltip"}, first_page="p1")
+        self.assertEqual(set(codes(parts)) - {"U2"}, {"P1", "P4", "P5"})
+        parts = report(first, page_types={"p1": "Tooltip"}, first_page="p1", hidden_pages={"p1"})
+        self.assertEqual(set(codes(parts)), {"P2"})
+
     def test_measure_of_the_report_itself(self):
         visual = VisualPart("v1", "p1", "card", fields={"x": field("Measure", "Table A", "Own")})
         self.assertEqual(codes(report(visual, own_measures={("table a", "own")})), {})
@@ -67,7 +77,7 @@ class CheckLinksTest(unittest.TestCase):
 
     def test_broken_bookmark_counts_only_when_used(self):
         bookmark = Bookmark("m1", "Bookmark A", {"activeSection": "gone"}, {})
-        self.assertEqual(set(codes(report(bookmarks=[bookmark]))), {"S2"})
+        self.assertEqual(set(codes(report(bookmarks=[bookmark]))), {"S2", "P3"})
         used = report(self.button(type="Bookmark", bookmark="m1"), bookmarks=[bookmark])
         self.assertEqual(set(codes(used)), {"R3"})
 
@@ -79,7 +89,7 @@ class CheckLinksTest(unittest.TestCase):
 
     def test_unused_parts_and_old_interactions(self):
         found = codes(report(custom_visuals={"customA"}, images={"a.png"}, interactions={"p1": [("v1", "v2")]}))
-        self.assertEqual(set(found), {"U1", "U4", "S2"})
+        self.assertEqual(set(found), {"U1", "U4", "S2", "P3"})
 
     def test_without_a_model_only_links_are_checked(self):
         visual = VisualPart("v1", "p1", "card", fields={"x": field("Measure", "Table A", "Gone")})

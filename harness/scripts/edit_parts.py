@@ -7,11 +7,14 @@
   copy-format <page> <visual> <to page> <visual ...>   colors, fonts and other settings, to visuals of the same type
   align <page> <left|right|top|bottom|center|middle|width|height> <visual> <visual ...>   like the first one
   distribute <page> <across|down> <visual> <visual> <visual ...>   the same space between them
+  order <page> <front|back> <visual>             which visual lies on top
+  add-image <page> <picture> <x> <y> <width> <height>
 <old> and <new>: [Measure] or Table[Column], both of the same kind. <old> may be gone from the model: this repairs
 visuals that still show it.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import uuid
 from pathlib import Path
@@ -295,6 +298,53 @@ def distribute(report: Path, page: str, way: str, *keys: str) -> None:
         write(path, item)
 
 
+def order(report: Path, page: str, side: str, visual: str) -> None:
+    if side not in ("front", "back"):
+        raise ValueError("chọn front (lên trên) hoặc back (xuống dưới)")
+    source = find_page(report, page)
+    path, item = find_visual(source, visual)
+    levels = [read(p)["position"].get("z", 0) for p in source.parent.glob("visuals/*/visual.json") if p != path]
+    if side == "back" and levels and min(levels) <= 0:  # keep them all above zero
+        for other in source.parent.glob("visuals/*/visual.json"):
+            data = read(other)
+            data["position"]["z"] = data["position"].get("z", 0) + 1 - min(levels)
+            write(other, data)
+        levels = [1]
+    item["position"]["z"] = max(levels, default=0) + 1 if side == "front" else max(0, min(levels, default=1) - 1)
+    write(path, item)
+
+
+def add_image(report: Path, page: str, file: str, *box: str) -> None:
+    picture = Path(file)
+    if picture.suffix.lower() not in PICTURES or not picture.is_file():
+        raise ValueError(f"cần một file ảnh {', '.join(PICTURES)}: {file}")
+    x, y, width, height = map(float, box)
+    source, content = find_page(report, page), picture.read_bytes()
+    folder = report / "StaticResources" / "RegisteredResources"
+    name = f"{picture.stem}{hashlib.sha256(content).hexdigest()[:16]}{picture.suffix.lower()}"  # the same picture only once
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / name).write_bytes(content)
+    index = report / "definition/report.json"
+    settings = read(index)
+    packages = settings.setdefault("resourcePackages", [])
+    package = next((p for p in packages if p.get("name") == "RegisteredResources"), None)
+    if package is None:
+        package = {"name": "RegisteredResources", "type": "RegisteredResources", "items": []}
+        packages.append(package)
+    if not any(i.get("name") == name for i in package["items"]):
+        package["items"].append({"name": name, "path": name, "type": "Image"})
+        write(index, settings)
+    others = [read(p) for p in source.parent.glob("visuals/*/visual.json")]
+    item: Item = {"name": new_id(), "position": {
+        "x": x, "y": y, "z": max((o["position"].get("z", 0) for o in others), default=0) + 1, "width": width, "height": height},
+        "visual": {"visualType": "image", "objects": {"general": [{"properties": {"imageUrl": {"expr": {"ResourcePackageItem": {
+            "PackageName": "RegisteredResources", "PackageType": 1, "ItemName": name}}}}}]}, "drillFilterOtherVisuals": True}}
+    schema = next((o["$schema"] for o in others if "$schema" in o), None)
+    write(source.parent / "visuals" / item["name"] / "visual.json", {**({"$schema": schema} if schema else {}), **item})
+    print(f"Visual mới: {item['name']}. Sau khi ghi, chạy tab_order.py.")
+
+
+PICTURES = (".png", ".jpg", ".jpeg", ".gif", ".svg")
 CONTENT = ("general", "visualLink", "visualTooltip")
 SIDES = {"left": ("x", "width", 0), "center": ("x", "width", .5), "right": ("x", "width", 1), "width": ("x", "width", None),
          "top": ("y", "height", 0), "middle": ("y", "height", .5), "bottom": ("y", "height", 1), "height": ("y", "height", None)}
@@ -303,6 +353,7 @@ COMMANDS: Dict[str, Tuple[Callable[..., None], int, int]] = {
     "copy-page": (copy_page, 2, 2), "rename-page": (rename_page, 2, 2),
     "copy-visual": (copy_visual, 3, 5), "swap-field": (swap_field, 3, 4),
     "copy-format": (copy_format, 4, MANY), "align": (align, 4, MANY), "distribute": (distribute, 5, MANY),
+    "order": (order, 3, 3), "add-image": (add_image, 6, 6),
 }
 
 

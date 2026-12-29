@@ -329,6 +329,7 @@ python harness\scripts\check_links.py "source\<report>.Report" --all
 | R3 | Bookmarks used by a button whose page or visuals are gone |
 | S1, S2 | Leftovers that name missing fields, pages or visuals but break nothing |
 | U1–U4 | Unused custom visuals; hidden visuals that no bookmark shows; formatting of removed fields; unused pictures |
+| P1–P5 | Tooltip and drillthrough pages that are not hidden; a report that opens on a hidden page; empty pages; two visuals that show the same; "Show items with no data" |
 
 R is `LỖI`, S and U are `NHẮC`. "Unused" only means nothing in this report uses it: ask before removing.
 
@@ -371,6 +372,7 @@ python harness\scripts\report_tool.py "source\<report>.Report" pbi visual add --
 | Copy or rename a page, copy a visual to another page | `edit copy-page`, `rename-page`, `copy-visual` |
 | Show another measure or column in one visual, a page or the whole report; repair visuals whose measure is gone | `edit swap-field` |
 | Give visuals the look of another one, line them up, space them evenly | `edit copy-format`, `align`, `distribute` |
+| Bring a visual to the front or back; add a picture | `edit order`, `add-image` |
 | Many steps at once from a file, one command per line | `steps <file.txt>` |
 | Add, fill, move, resize or delete visuals, one or all of a type | `pbi visual add`, `bind`, `update`, `delete`, `bulk-bind`, `bulk-update`, `bulk-delete`, `where` |
 | Calculations inside a visual | `pbi visual calc-add`, `calc-list`, `calc-delete` |
@@ -382,11 +384,12 @@ python harness\scripts\report_tool.py "source\<report>.Report" pbi visual add --
 | Stop visuals from filtering each other | `pbir-utils disable-interactions` |
 | Clean up: unused bookmarks, custom visuals and report measures, hidden visuals, empty pages, old search text | `pbir-utils sanitize --actions <action ...>` |
 | The project's own rules | `pbir-utils validate` with a `pbir-rules.yaml` |
+| Another theme file; name the file like the `name` in it | `pbir-utils set-theme --theme-file <file.json>` with a full path |
 | Lists as CSV | `pbir-utils extract-metadata <file.csv>` with a full path |
 | Roles of a visual type, names of formatting properties | `ms catalog describe <type>`, `ms formatting search <type> <text>` |
 | See the layout without Power BI Desktop | `wireframe <file.html> --page "<page>"` |
 
-The tools are [pbi-cli](https://github.com/MinaSaad1/pbi-cli) and [pbir-utils](https://github.com/akhilannan/pbir-utils) from PyPI and Microsoft's [report authoring CLI](https://www.npmjs.com/package/@microsoft/powerbi-report-authoring-cli) from npm, all under the MIT license, in fixed versions and in their own folders under `harness/tools`. They are installed, not copied into the harness. Commands that open servers or steer Power BI Desktop are left out: `desktop_bridge.py` does that without taking the screen. For models use `powerbi-modeling-mcp`.
+The tools are [pbi-cli](https://github.com/MinaSaad1/pbi-cli) and [pbir-utils](https://github.com/akhilannan/pbir-utils) from PyPI and Microsoft's [report authoring CLI](https://www.npmjs.com/package/@microsoft/powerbi-report-authoring-cli) from npm, all under the MIT license, in fixed versions and in their own folders under `harness/tools`. They are installed, not copied into the harness. Commands that open servers or steer Power BI Desktop are left out: `desktop_bridge.py` does that without taking the screen. For models use `powerbi-modeling-mcp`. [SOURCES.md](SOURCES.md) lists, function by function, what was taken from where and what was not.
 
 ### Checks around Claude's Own Edits
 
@@ -431,6 +434,7 @@ python harness\scripts\check_model.py "source\<report A>.pbix" "source\<report B
 | M9, M10 | Auto date/time tables; bidirectional or many-to-many relationships |
 | M11 | A date table with a fixed end date that has passed |
 | M12 | Number measures without a format |
+| M15–M18 | `IFERROR`; whole tables filtered in `CALCULATE`; measures that only repeat another one; `TODO` or test functions left behind |
 | M13, M14 | Inactive relationships that no formula turns on; relationships between columns of different types |
 | K1 | Card labels not calculated from the main measure and the compared value of their row |
 | K2 | Label colors taken from something other than that difference |

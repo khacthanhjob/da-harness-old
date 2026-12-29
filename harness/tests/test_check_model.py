@@ -44,6 +44,15 @@ class CheckModelTest(unittest.TestCase):
         self.assertEqual(codes(model(A="[x] / [y]")), ["M3"])
         self.assertEqual(codes(model(A="[a/b] / 1000 // x / y", B='"1/2"')), [])
 
+    def test_formula_habits(self):
+        table = {"name": "T A"}
+        for formula, code in (("IFERROR(1, 2)", "M15"), ("CALCULATE(SUM(T[x]), FILTER('T A', T[y] = 1))", "M16"),
+                              ("1 // TODO check", "M18")):
+            self.assertEqual(codes(model(tables=[table], A=formula)), [code])
+        self.assertEqual(codes(model(tables=[table], A="[B]", B="1")), ["M17"])
+        self.assertEqual(codes(model(tables=[table], A="CALCULATE([B], FILTER(ALL(T[y]), T[y] = 1))",
+                                     B='SUMX(FILTER(\'T A\', T[y] = 1), "TODO IFERROR(")')), [])
+
     def test_formats(self):
         m = model(A="1", B="2", C='"x"', D="FORMAT([A], \"0\")")
         self.assertEqual(codes(m), [])  # a source without formats

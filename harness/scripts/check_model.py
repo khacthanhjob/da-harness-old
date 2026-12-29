@@ -291,6 +291,18 @@ def check_model(model: Dict[str, Any], report: Optional[ReportRefs], today: date
             if len(ends) > 1 and max(ends) < today:
                 ended.append(f"{table['name']}: kết thúc {max(ends):%d/%m/%Y}")
     add(ERROR, "M11", "bảng ngày cố định đã hết hạn, dữ liệu sau ngày này không khớp được ngày", ended)
+    plain = {n: clean(e, names=False) for n, e in measures.items()}
+    add(WARN, "M15", "IFERROR hoặc ISERROR che mất lỗi và làm chậm, nên dùng DIVIDE hoặc kiểm tra trước", [
+        n for n, e in plain.items() if re.search(r"\b(?:IFERROR|ISERROR)\s*\(", e, re.IGNORECASE)])
+    tables = {t["name"].casefold() for t in model["tables"]}
+    whole = re.compile(r"\bCALCULATE(?:TABLE)?\s*\([^()]*(?:\([^()]*\)[^()]*)*,\s*FILTER\s*\(\s*(?:'([^']+)'|(\w+))\s*,", re.IGNORECASE)
+    add(WARN, "M16", "CALCULATE lọc cả bảng bằng FILTER, chậm và có thể khác kết quả; nên lọc theo cột", [
+        n for n, c in codes.items() if any((a or b).casefold() in tables for a, b in whole.findall(c))])
+    alias = re.compile(r"\s*\[[^\]]+\]\s*")
+    add(WARN, "M17", "measure chỉ gọi lại đúng một measure khác", [
+        f"{n} = {c.strip()}" for n, c in codes.items() if alias.fullmatch(c)])
+    add(WARN, "M18", "còn ghi chú TODO hoặc hàm thử EVALUATEANDLOG", [
+        n for n, e in measures.items() if re.search(r"(?://|--|/\*).*\b(?:TODO|FIXME)\b|\bEVALUATEANDLOG\s*\(", e, re.IGNORECASE)])
     return sorted(found, key=lambda f: f[0] != ERROR)
 
 

@@ -73,6 +73,15 @@ class CheckStructureTest(unittest.TestCase):
         before = [Problem("NHẮC", check_structure.UNREACHABLE, "a", 'Schema "https://x/1.json" could not be fetched')]
         self.assertEqual(new_problems(before, [Problem("LỖI", "PBIR_SCHEMA_VALIDATION_ERROR", "a", "x")]), [])
 
+    def test_theme_names_that_differ_only_in_json_are_fine(self):
+        def found(name):
+            items = [{"message": f'Theme file "name" is "a" but report.json references "{name}"', "file": ""}]
+            answer = {"diagnostics": {"PBIR_THEME_FILE_NAME_MISMATCH": {"severity": "error", "items": items}}}
+            with mock.patch.object(check_structure, "run_cli", return_value=answer):
+                return len(check_structure.microsoft_problems(self.report))
+
+        self.assertEqual((found("a.json"), found("b.json")), (0, 1))
+
     def test_microsofts_answer_is_read(self):
         file = str(self.report / "definition/report.json")
         answer = {"diagnostics": {"CODE": {"severity": "error", "items": [{"message": f"Wrong: {file}", "file": file}]}}}

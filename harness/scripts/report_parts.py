@@ -35,6 +35,7 @@ class VisualPart:
     filters: List[Dict[str, Any]] = field(default_factory=list)
     box: Tuple[float, float, float, float] = (0, 0, 0, 0)  # left, top, right, bottom
     z: float = 0
+    keeps_empty: bool = False  # "Show items with no data"
 
 
 def box_of(p: Dict[str, Any]) -> Tuple[float, float, float, float]:
@@ -62,6 +63,9 @@ class ReportParts:
     own_measures: Set[Tuple[str, str]] = field(default_factory=set)  # (table, name), lower case
     custom_visuals: Set[str] = field(default_factory=set)
     images: Set[str] = field(default_factory=set)
+    hidden_pages: Set[str] = field(default_factory=set)
+    page_types: Dict[str, str] = field(default_factory=dict)  # "Tooltip", "Drillthrough"; only from a .Report folder
+    first_page: str = ""  # the page the report opens on; only from a .Report folder
     missing_order: List[str] = field(default_factory=list)  # ids in the page order without a page
 
     def place(self, visual: VisualPart) -> str:
@@ -160,6 +164,8 @@ def from_pbix(path: Path) -> ReportParts:
         parts.pages[page] = section["displayName"]
         parts.page_filters[page] = parsed(section.get("filters"), [])
         parts.page_objects[page] = page_config.get("objects", {})
+        if page_config.get("visibility") == 1:
+            parts.hidden_pages.add(page)
         parts.interactions[page] = [(r["source"], r["target"]) for r in page_config.get("relationships", [])]
         for container in section["visualContainers"]:
             item = json.loads(container["config"])
@@ -218,6 +224,9 @@ def from_pbir(folder: Path) -> ReportParts:
         parts.pages[key] = page["displayName"]
         parts.page_filters[key] = page.get("filterConfig", {}).get("filters", [])
         parts.page_objects[key] = page.get("objects", {})
+        if page.get("visibility") == "HiddenInViewMode":
+            parts.hidden_pages.add(key)
+        parts.page_types[key] = page.get("pageBinding", {}).get("type") or page.get("type", "")
         parts.interactions[key] = [(i["source"], i["target"]) for i in page.get("visualInteractions", [])]
         for visual_file in sorted(page_file.parent.glob("visuals/*/visual.json")):
             item = read(visual_file)
@@ -229,8 +238,10 @@ def from_pbir(folder: Path) -> ReportParts:
                 bool(item.get("isHidden")), {p.get("queryRef", ""): p.get("field") for p in projections},
                 query.get("sortDefinition"), visual.get("objects", {}), visual.get("visualContainerObjects", {}),
                 item.get("filterConfig", {}).get("filters", []), box_of(item.get("position", {})),
-                item.get("position", {}).get("z", 0)))
+                item.get("position", {}).get("z", 0),
+                any(state.get("showAll") for state in query.get("queryState", {}).values())))
     order = read(definition / "pages" / "pages.json")
+    parts.first_page = order.get("activePageName", "")
     parts.missing_order = sorted({*order.get("pageOrder", []), *filter(None, [order.get("activePageName")])} - set(parts.pages))
     return parts
 

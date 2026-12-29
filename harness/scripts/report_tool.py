@@ -42,8 +42,10 @@ INSTALL = "python harness/scripts/report_tool.py install"
 # Only what works on files. Not: servers, starting a report from nothing, or steering Power BI Desktop, which
 # desktop_bridge.py does without taking the screen.
 PBI_GROUPS = {"visual", "filters", "format", "bookmarks", "report"}
-PBI_REFUSED = {("report", c) for c in ("reload", "preview", "create", "convert")}
-PBIR_REFUSED = {"ui", "serve", "visualize"}
+PBI_REFUSED = {("report", c) for c in ("reload", "preview", "create", "convert", "set-theme")}
+PBIR_REFUSED = {
+    "ui": "", "serve": "", "visualize": "xem bố cục thì dùng lệnh wireframe",
+    "batch-update": "đổi tên trường thì dùng rename_field.py, đổi sang trường khác thì dùng edit swap-field"}
 MS_COMMANDS = {"catalog", "formatting", "expr", "text", "preview-visuals", "preview-pages", "preview-filters"}
 CHANGING = {"pbi", "pbir-utils", "edit"}
 WIREFRAME = """
@@ -86,7 +88,7 @@ def command_for(tool: str, words: List[str], report: Path) -> List[str]:
         group, rest = words[0], words[1:]
         if group not in PBI_GROUPS or (group, rest[0] if rest else "") in PBI_REFUSED:
             raise ValueError(f"không dùng được `pbi {' '.join(words[:2])}` ở đây; model thì dùng powerbi-modeling-mcp, "
-                             "Power BI Desktop thì dùng desktop_bridge.py")
+                             "Power BI Desktop thì dùng desktop_bridge.py, theme thì dùng pbir-utils set-theme")
         pages = page_ids(report)
         # `pbi report delete-page <page>` has the page without an option in front.
         rest = [pages.get(word.casefold(), word) if index and (
@@ -95,7 +97,10 @@ def command_for(tool: str, words: List[str], report: Path) -> List[str]:
         place = ["--report-path", str(report)] if group == "format" else ["--path", str(report), "--no-sync"]
         return [str(PYTHON), "-m", "pbi_cli", "--json", group, *place, *rest]
     if words[0] in PBIR_REFUSED:
-        raise ValueError(f"không dùng `pbir-utils {words[0]}` ở đây; xem bố cục thì dùng lệnh wireframe")
+        raise ValueError(f"không dùng `pbir-utils {words[0]}` ở đây; {PBIR_REFUSED[words[0]]}".rstrip("; "))
+    if words[0] == "set-page-order":
+        pages = page_ids(report)
+        words = [pages.get(word.casefold(), word) for word in words]
     return [str(PYTHON), "-m", "pbir_utils.cli", words[0], str(report), *words[1:]]
 
 
@@ -171,6 +176,8 @@ def main() -> int:
         if words[0] == "ms":
             if not words[1:] or words[1] not in MS_COMMANDS:
                 raise ValueError(f"lệnh dùng được: {', '.join(sorted(MS_COMMANDS))}")
+            if "--help" in words and CLI.is_file():
+                return subprocess.run(["node", str(CLI), *words[1:]], stdin=subprocess.DEVNULL).returncode
             data = run_cli(*words[1:], *([str(report)] if words[1].startswith("preview-") else []))
             if data is None:
                 raise ValueError(f"chưa cài; chạy {INSTALL}")

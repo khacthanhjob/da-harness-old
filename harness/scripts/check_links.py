@@ -9,6 +9,11 @@
   U2  hidden visuals that no bookmark shows again
   U3  formatting for fields that are no longer in the visual
   U4  pictures that nothing shows
+  P1  tooltip or drillthrough pages that readers see among the other pages
+  P2  the report opens on a hidden page
+  P3  pages without anything on them
+  P4  two visuals on a page that show the same thing
+  P5  visuals with "Show items with no data": slow, and full of empty rows
 R = LỖI, S and U = NHẮC. Nothing is changed or deleted.
 
 Usage: python harness/scripts/check_links.py <report.pbix | Name.Report> [--model <model>] [--all]
@@ -39,6 +44,11 @@ MESSAGES = {
     "U2": "visual đang ẩn mà không bookmark nào bật lại",
     "U3": "visual còn giữ định dạng của trường đã bỏ",
     "U4": "ảnh không nơi nào dùng",
+    "P1": "trang chú giải hoặc trang xem chi tiết chưa ẩn khỏi thanh trang",
+    "P2": "báo cáo mở ra ở một trang đang ẩn",
+    "P3": "trang trống",
+    "P4": "hai visual trên cùng trang hiện cùng một nội dung",
+    "P5": "visual bật Show items with no data nên chậm và có nhiều dòng trống",
 }
 # Properties of a button or tooltip that hold the id of a page.
 PAGE_LINKS = {"visualLink": ("navigationSection", "drillthroughSection"), "visualTooltip": ("section",)}
@@ -190,8 +200,31 @@ def check_links(parts: ReportParts, names: Optional[Names]) -> List[Finding]:
     for image in sorted(parts.images):
         if json.dumps(image)[1:-1] not in text:
             found["U4"][image] = None
+    check_pages(parts, found)
     return [(ERROR if code[0] == "R" else WARN, code, MESSAGES[code], list(items))
             for code, items in found.items() if items]
+
+
+def check_pages(parts: ReportParts, found: Dict[str, Dict[str, None]]) -> None:
+    for page, name in parts.pages.items():
+        if parts.page_types.get(page) in ("Tooltip", "Drillthrough") and page not in parts.hidden_pages:
+            found["P1"][name] = None
+        if not any(v.page == page for v in parts.visuals):
+            found["P3"][name] = None
+    if parts.first_page in parts.hidden_pages:
+        found["P2"][parts.pages.get(parts.first_page, parts.first_page)] = None
+    seen: Dict[str, VisualPart] = {}
+    for visual in parts.visuals:
+        if visual.keeps_empty:
+            found["P5"][parts.place(visual)] = None
+        # Slicers and hidden visuals are often there twice on purpose, for bookmarks.
+        if not visual.fields or visual.hidden or "slicer" in visual.type.lower():
+            continue
+        active = [f.get("filter") for f in visual.filters if filter_active(f)]
+        key = json.dumps([visual.page, visual.type, sorted(visual.fields), active], sort_keys=True)
+        if key in seen:
+            found["P4"][f"{parts.place(seen[key])} và {visual.id[:8]}"] = None
+        seen.setdefault(key, visual)
 
 
 def load_names(report: Path, model: Optional[Path]) -> Optional[Names]:
