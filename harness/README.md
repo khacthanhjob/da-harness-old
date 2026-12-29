@@ -347,7 +347,9 @@ For a `.pbip` project with a PBIR report; `report_summary.py` also reads a `.pbi
 ```powershell
 python harness\scripts\report_summary.py "source\<report>.Report" --page "<page>"    # what is on it, a line per visual
 python harness\scripts\report_summary.py "source\<report>.Report" --field "Measure A" # where a field is used
+python harness\scripts\report_summary.py "source\<report>.Report" --unused-columns   # name all reports of the model
 python harness\scripts\what_changed.py "source\<report>.Report"                      # since the last commit, in words
+python harness\scripts\what_changed.py "source\<report>.Report" --live               # is the open model the one in the files?
 python harness\scripts\check_structure.py "source\<report>.Report"                   # new structure errors since the last commit
 ```
 
@@ -367,7 +369,9 @@ python harness\scripts\report_tool.py "source\<report>.Report" pbi visual add --
 | To do | Command |
 | --- | --- |
 | Copy or rename a page, copy a visual to another page | `edit copy-page`, `rename-page`, `copy-visual` |
-| Show another measure or column in one visual, a page or the whole report | `edit swap-field` |
+| Show another measure or column in one visual, a page or the whole report; repair visuals whose measure is gone | `edit swap-field` |
+| Give visuals the look of another one, line them up, space them evenly | `edit copy-format`, `align`, `distribute` |
+| Many steps at once from a file, one command per line | `steps <file.txt>` |
 | Add, fill, move, resize or delete visuals, one or all of a type | `pbi visual add`, `bind`, `update`, `delete`, `bulk-bind`, `bulk-update`, `bulk-delete`, `where` |
 | Calculations inside a visual | `pbi visual calc-add`, `calc-list`, `calc-delete` |
 | Filters: fixed values, top N, last N days or months | `pbi filters add-categorical`, `add-topn`, `add-relative-date`, `remove` |
@@ -395,12 +399,15 @@ With the report open in Power BI Desktop:
 ```powershell
 python harness\scripts\compare_values.py save "source\<report>.Report"     # before changing measures
 python harness\scripts\compare_values.py check "source\<report>.Report" --expect "[Measure A]"
+python harness\scripts\compare_values.py export "source\<report>.Report"   # numbers of every visual as CSV
+python harness\scripts\compare_values.py known "source\<report>.Report" --file known.csv   # against numbers you trust
 python harness\scripts\check_data.py "source\<report>.Report"
+python harness\scripts\check_data.py "source\<report>.Report" --profile "<table>"
 ```
 
-`compare_values.py` keeps the total of every measure and the numbers in every visual, and later lists what differs. Measures after `--expect`, and those that use them, are meant to change; anything else gives exit code 1. The filters of the report are not applied, and a refresh in between changes numbers too.
+`compare_values.py` keeps the total of every measure and the numbers in every visual, and later lists what differs. Measures after `--expect`, and those that use them, are meant to change; anything else gives exit code 1. The filters of the report are not applied, and a refresh in between changes numbers too. `known.csv` has the columns `measure`, `filter` (empty or DAX) and `value`.
 
-`check_data.py` finds data that makes numbers wrong without an error: values that the other table of a relationship does not have (D1) or that are empty (D2), missing days in a date table (D3), empty tables (D4) and, with `--deep`, repeated rows (D5).
+`check_data.py` finds data that makes numbers wrong without an error: values that the other table of a relationship does not have (D1) or that are empty (D2), missing days in a date table (D3), empty tables (D4) and, with `--deep`, repeated rows (D5). `--profile` lists rows, and per column the different and empty values, the smallest and the largest.
 
 ---
 
@@ -423,6 +430,8 @@ python harness\scripts\check_model.py "source\<report A>.pbix" "source\<report B
 | M8 | Measures without a description |
 | M9, M10 | Auto date/time tables; bidirectional or many-to-many relationships |
 | M11 | A date table with a fixed end date that has passed |
+| M12 | Number measures without a format |
+| M13, M14 | Inactive relationships that no formula turns on; relationships between columns of different types |
 | K1 | Card labels not calculated from the main measure and the compared value of their row |
 | K2 | Label colors taken from something other than that difference |
 | K3 | Change in % that is not divided by the compared value |

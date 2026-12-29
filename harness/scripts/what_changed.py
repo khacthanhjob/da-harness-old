@@ -1,6 +1,8 @@
 """Say in plain words what changed in a report and its model: pages, visuals, fields, filters, measures (read-only).
 
 Usage: python harness/scripts/what_changed.py <Name.Report> [--since <commit | backup id | latest>] [--all]
+       python harness/scripts/what_changed.py <Name.Report> --live [--instance <window>]
+--live: is the model that is open in Power BI Desktop the one in the files? Compares measures and calculated columns.
 Default: since the last commit; for a report outside git, since the latest backup.
 backup.py diff shows the same line by line.
 """
@@ -9,14 +11,16 @@ from __future__ import annotations
 import argparse
 import re
 import sys
+import tempfile
 from pathlib import Path
 from typing import Any, Dict, List, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from check_model import normalized  # noqa: E402
 from old_state import LATEST, is_committed, old_report  # noqa: E402
 from project_config import ConfigError, load_config  # noqa: E402
 from report_parts import ReportParts, VisualPart, field_refs, load_parts  # noqa: E402
-from tmdl import model_folder, read_folder, scan  # noqa: E402
+from tmdl import iter_dax, model_folder, read_folder, scan  # noqa: E402
 
 SHOWN = 40
 BLOCKS = {"table", "measure", "column", "hierarchy", "partition", "expression", "function", "calculationItem", "role", "relationship"}
@@ -115,6 +119,35 @@ def model_changes(old: Path, new: Path) -> List[str]:
     return found + [f"~ {label(k)}" for k in after if k in before and after[k] != before[k]]
 
 
+def formulas(folder: Path) -> Dict[Tuple[str, str], str]:
+    """Kind and name of measures, name and table of calculated columns -> formula without spaces and comments."""
+    found = {}
+    for _, formula, text in iter_dax(read_folder(folder)):
+        kind, _, name = formula.owner.partition(" ")
+        if kind in ("measure", "column"):
+            found[formula.owner, "" if kind == "measure" else formula.table] = normalized(text)
+    return found
+
+
+def live_changes(live: Path, files: Path) -> List[str]:
+    opened, saved = formulas(live), formulas(files)
+    found = [("chỉ có trong file", key) for key in saved.keys() - opened.keys()]
+    found += [("chỉ có trong Power BI Desktop", key) for key in opened.keys() - saved.keys()]
+    found += [("khác công thức", key) for key in saved.keys() & opened.keys() if saved[key] != opened[key]]
+    return sorted(f"{what}: {owner}{f' ({table})' if table else ''}" for what, (owner, table) in found)
+
+
+def export_live(target: Path, window: str) -> None:
+    from extract_model import connect_to_model
+    from pbi_mcp_client import PowerBIMCPClient
+
+    with PowerBIMCPClient(readonly=True) as client:
+        connect_to_model(client, target_name=window, wait_seconds=15)
+        client.call_tool("database_operations", {"request": {"operation": "ExportToTmdlFolder", "tmdlFolderPath": str(target)}})
+    if not any(target.rglob("*.tmdl")):
+        raise ValueError("Power BI Desktop không xuất được model")
+
+
 def changes(old: Path, new: Path) -> List[str]:
     """Both are .Report folders."""
     found = report_changes(load_parts(old), load_parts(new))
@@ -137,13 +170,25 @@ def main() -> int:
     parser.add_argument("report", type=Path)
     parser.add_argument("--since")
     parser.add_argument("--all", action="store_true", help="List every change.")
+    parser.add_argument("--live", action="store_true", help="Compare with the model open in Power BI Desktop.")
+    parser.add_argument("--instance", help="With --live: window name (default: reportName).")
     args = parser.parse_args()
     try:
         config = load_config()
+        if args.live:
+            model = model_folder(args.report)
+            if not model:
+                raise ValueError("không thấy thư mục .SemanticModel của báo cáo")
+            with tempfile.TemporaryDirectory() as folder:
+                export_live(Path(folder), args.instance or config["reportName"])
+                found = live_changes(Path(folder), model)
+            print(f"Khác nhau giữa file và Power BI Desktop: {len(found)}")
+            print_changes(found, args.all)
+            return 1 if found else 0
         since = args.since or ("HEAD" if is_committed(args.report) else LATEST)
         with old_report(args.report, since, config) as old:
             found = changes(old, args.report)
-    except (OSError, ConfigError, ValueError, KeyError) as error:
+    except (OSError, ConfigError, ValueError, KeyError, RuntimeError) as error:
         print(f"Không so sánh được: {error}", file=sys.stderr)
         return 2
     print(f"Thay đổi so với {since}: {len(found)}")

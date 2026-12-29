@@ -258,6 +258,28 @@ def check_model(model: Dict[str, Any], report: Optional[ReportRefs], today: date
         for r in model["relationships"]
         if r["crossFilteringBehavior"] == "BothDirections" or r["fromCardinality"] == r["toCardinality"] == "Many"
     ])
+    if any(m.get("formatString") for m in model["measures"]):  # else this source does not tell
+        add(WARN, "M12", "measure số chưa có định dạng hiển thị", [
+            m["name"] for m in model["measures"]
+            if not m.get("formatString") and not m.get("formatStringExpression")
+            and m.get("dataType") not in ("String", "Boolean")
+            and not re.search(r'"|\bFORMAT\s*\(', m.get("expression", ""), re.IGNORECASE)  # makes a text
+        ])
+    everything = "\n".join([*measures.values(), *(c.get("expression") or "" for c in model["columns"])])
+    activated = [{re.sub(r"['\s]", "", part).casefold() for part in found.split(",")}
+                 for found in re.findall(r"USERELATIONSHIP\s*\(([^)]*)\)", everything, re.IGNORECASE)]
+    types = {(c.get("tableName", "").casefold(), c.get("name", "").casefold()): c.get("dataType") for c in model["columns"]}
+    idle, mixed = [], []
+    for r in model["relationships"]:
+        ends = (r["fromTable"], r["fromColumn"]), (r["toTable"], r["toColumn"])
+        place = " - ".join(f"{t}[{c}]" for t, c in ends)
+        if r.get("isActive") is False and {re.sub(r"\s", "", f"{t}[{c}]").casefold() for t, c in ends} not in activated:
+            idle.append(place)
+        first, second = (types.get((t.casefold(), c.casefold())) for t, c in ends)
+        if first and second and first != second:
+            mixed.append(f"{place}: {first} và {second}")
+    add(WARN, "M13", "quan hệ đang tắt mà không measure nào bật bằng USERELATIONSHIP", idle)
+    add(WARN, "M14", "hai cột của quan hệ khác kiểu dữ liệu, có thể không khớp dòng", mixed)
 
     ended = []
     for table in model["tables"]:

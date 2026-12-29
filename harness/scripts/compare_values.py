@@ -2,17 +2,24 @@
 
 Usage: python harness/scripts/compare_values.py save <Name.Report> [--instance <window>]
        python harness/scripts/compare_values.py check <Name.Report> [--expect "[Measure A]" ...] [--all]
+       python harness/scripts/compare_values.py export <Name.Report> [--to <folder>]
+       python harness/scripts/compare_values.py known <Name.Report> --file <known.csv>
 save:  before the change: keeps the total of every measure, and the numbers of every visual.
 check: after the change has been applied: which numbers are different. --expect names measures that are meant to change;
        measures that use them may change too.
+export: the numbers of every visual as CSV, to look at or to compare with another source.
+known: compare with numbers the user trusts. CSV with the columns measure, filter, value; filter is empty or DAX, such as
+       'Table A'[Column A] = "x"; several filters are separated by ;; .
 The filters of the report are not applied. New data also changes numbers: do not refresh between the two.
 Exit code: 0 = only expected differences, 1 = others, 2 = could not compare.
 """
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import math
+import re
 import sys
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Set
@@ -172,14 +179,67 @@ def report_differences(old: Dict[str, Any], new: Dict[str, Any], expected: Set[s
     return unexpected
 
 
+def export(visuals: Dict[str, Any], measures: List[str], folder: Path) -> int:
+    folder.mkdir(parents=True, exist_ok=True)
+    count = 0
+    for dax, item in visuals.items():
+        if not item.get("rows"):
+            continue
+        count += 1
+        shown = values_in(dax, measures)
+        heads = list(dict.fromkeys(k for row in item["rows"] for k in row))
+        name = re.sub(r'[<>:"/\\|?*\s]+', " ", item["place"]).strip()
+        with open(folder / f"{count:03d} {name[:80]}.csv", "w", encoding="utf-8-sig", newline="") as file:
+            writer = csv.writer(file)
+            writer.writerow([shown.get(h.strip("[]"), h) for h in heads])
+            writer.writerows([[row.get(h) for h in heads] for row in item["rows"]])
+    return count
+
+
+def read_known(file: Path) -> List[Dict[str, str]]:
+    with open(file, encoding="utf-8-sig", newline="") as source:
+        rows = list(csv.DictReader(source))
+    if not rows or not {"measure", "value"} <= set(rows[0]):
+        raise ValueError(f"{file} cần các cột measure, filter, value")
+    return rows
+
+
+def check_known(rows: List[Dict[str, str]], query: Query) -> int:
+    """Print those that differ by more than the last digit given. Returns how many."""
+    wrong = 0
+    for row in rows:
+        name, given = row["measure"].strip().strip("[]"), row["value"].strip()
+        filters = [f.strip() for f in (row.get("filter") or "").split(";;") if f.strip()]
+        try:
+            expected = float(given)
+        except ValueError:
+            raise ValueError(f"[{name}]: {given} không phải số; viết dạng 1234.5") from None
+        digits = len(given.partition(".")[2])
+        try:
+            found = query(f'EVALUATE ROW("v", CALCULATE({", ".join([measure_dax(name), *filters])}))')
+            value = next(iter(found[0].values()), None) if found else None
+        except TimeoutError:
+            raise
+        except RuntimeError as error:
+            value = f"lỗi {str(error).splitlines()[0][:200]}"
+        if isinstance(value, (int, float)) and abs(value - expected) <= 0.5000001 * 10 ** -digits:
+            continue
+        wrong += 1
+        print(f"  KHÁC      [{name}] {'; '.join(filters)}: cần {given}, báo cáo ra {value}")
+    print(f"Đã so {len(rows)} số, {wrong} số khác.")
+    return wrong
+
+
 def main() -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
         sys.stderr.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("command", choices=["save", "check"])
+    parser.add_argument("command", choices=["save", "check", "export", "known"])
     parser.add_argument("report", type=Path)
     parser.add_argument("--expect", nargs="+", default=[], metavar="MEASURE")
+    parser.add_argument("--to", type=Path, help="Folder for export (default: values in the output folder).")
+    parser.add_argument("--file", type=Path, help="CSV for known.")
     parser.add_argument("--instance", help="Power BI Desktop window name (default: reportName).")
     parser.add_argument("--all", action="store_true")
     args = parser.parse_args()
@@ -191,6 +251,9 @@ def main() -> int:
         file = config.output_dir / f"values-{args.report.stem}.json"
         if args.command == "check" and not file.is_file():
             raise ValueError("chưa có số để so; chạy lệnh save trước khi sửa")
+        if args.command == "known" and not args.file:
+            raise ValueError("lệnh known cần --file <file.csv>")
+        known = read_known(args.file) if args.command == "known" else []
         expected = users_of({m.strip().strip("[]").casefold() for m in args.expect}, model) if args.expect else set()
         measures = sorted(m for t in names_in(read_folder(model)).values() for m in t.measures.values())
         with PowerBIMCPClient(readonly=True, timeout=240) as client:
@@ -199,6 +262,12 @@ def main() -> int:
             def query(dax: str) -> List[Dict[str, Any]]:
                 return query_rows(client, dax)
 
+            if known:
+                return 1 if check_known(known, query) else 0
+            if args.command == "export":
+                folder = args.to or config.output_dir / "values"
+                print(f"Đã ghi số của {export(visual_rows(args.report, model, query), measures, folder)} visual vào {folder}")
+                return 0
             now = {"measures": totals(measures, query), "visuals": visual_rows(args.report, model, query)}
         now = json.loads(json.dumps(now, default=str))
         if args.command == "save":

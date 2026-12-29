@@ -1,5 +1,6 @@
 import contextlib
 import io
+import shutil
 import sys
 import tempfile
 import unittest
@@ -8,10 +9,11 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import check_data  # noqa: E402
-from compare_values import differing, report_differences, totals, users_of, visual_rows  # noqa: E402
+from compare_values import check_known, differing, export, read_known, report_differences, totals, users_of, visual_rows  # noqa: E402
 from report_parts import load_parts  # noqa: E402
-from report_summary import summary  # noqa: E402
+from report_summary import summary, unused_columns  # noqa: E402
 from test_old_state import make_project  # noqa: E402
+from what_changed import live_changes  # noqa: E402
 
 RELATIONS = """relationship r1
 \tfromColumn: 'Table A'.Day
@@ -69,7 +71,54 @@ class CompareValuesTest(unittest.TestCase):
         self.assertEqual(summary(load_parts(self.report), field="Column Z"), [])
 
 
+    def test_export_and_known_numbers(self):
+        dax = 'EVALUATE ROW("v0", [Measure A])'
+        folder = self.report.parent / "out"
+        item = {"place": "Page A / table", "rows": [{"T[c]": "a", "[v0]": 1}]}
+        self.assertEqual(export({dax: item, "x": {"place": "y", "error": "z"}}, ["Measure A"], folder), 1)
+        file = next(folder.iterdir())
+        self.assertEqual(file.read_text(encoding="utf-8-sig").split(), ["T[c],Measure", "A", "a,1"])
+
+        file = self.report.parent / "known.csv"
+        file.write_text("measure,filter,value\n[Measure A],T[c] = 1;;T[d] = 2,1.2\nMeasure A,,5\n", encoding="utf-8")
+        asked = []
+
+        def query(text):
+            asked.append(text)
+            return [{"[v]": 1.2499}]
+
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(check_known(read_known(file), query), 1)
+        self.assertEqual(asked[0], 'EVALUATE ROW("v", CALCULATE([Measure A], T[c] = 1, T[d] = 2))')
+        self.assertIn("cần 5", out.getvalue())
+
+    def test_unused_columns(self):
+        table = self.model / "definition/tables/Table A.tmdl"
+        extra = "".join(f"\n\tcolumn {n}\n\t\tdataType: string\n" for n in ("Unused", "Sorted", "Order", "Shown"))
+        text = (table.read_text(encoding="utf-8") + extra).replace("column Sorted\n", "column Sorted\n\t\tsortByColumn: Order\n")
+        table.write_text(text + "\n\tmeasure M = MAX('Table A'[Shown])\n", encoding="utf-8")
+        self.assertEqual(unused_columns([load_parts(self.report)], self.model), ["Table A[Unused]", "Table A[Sorted]"])
+
+    def test_the_open_model_against_the_files(self):
+        live = self.report.parent / "live"
+        shutil.copytree(self.model / "definition", live)
+        table = live / "tables/Table A.tmdl"
+        table.write_text(table.read_text(encoding="utf-8").replace("SUM('Table A'", "SUM( 'Table A'"), encoding="utf-8")
+        self.assertEqual(live_changes(live, self.model), [])
+        table.write_text(table.read_text(encoding="utf-8").replace("* 2", "* 3"), encoding="utf-8")
+        self.assertEqual(live_changes(live, self.model), ["khác công thức: measure Measure B"])
+
+
 class CheckDataTest(unittest.TestCase):
+    def test_profile(self):
+        texts = {Path("a.tmdl"): "table T\n\n\tcolumn A\n\t\tdataType: int64\n\n\tcolumn B\n\t\tdataType: boolean\n"}
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            row = {"[rows]": 1200, "[d0]": 3, "[b0]": 1, "[a0]": 0, "[z0]": 9, "[d1]": 2}
+            self.assertEqual(check_data.print_profile(texts, ["t"], lambda dax: [row]), 0)
+        self.assertIn("T: 1,200 dòng", out.getvalue())
+        self.assertIn("A: 3 giá trị khác nhau, 1 trống, từ 0 đến 9", out.getvalue())
+        self.assertNotIn("MIN('T'[B])", check_data.profile_dax("T", {"B": "boolean"}))
+
     def checks(self, deep=False):
         texts = {Path("relationships.tmdl"): RELATIONS, Path("Date.tmdl"): "table Date\n\n\tcolumn Day\n\t\tdataType: dateTime\n",
                  Path("a.tmdl"): "table 'Table A'\n\n\tcolumn Day\n\t\tdataType: dateTime\n",

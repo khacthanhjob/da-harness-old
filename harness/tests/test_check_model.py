@@ -44,6 +44,21 @@ class CheckModelTest(unittest.TestCase):
         self.assertEqual(codes(model(A="[x] / [y]")), ["M3"])
         self.assertEqual(codes(model(A="[a/b] / 1000 // x / y", B='"1/2"')), [])
 
+    def test_formats(self):
+        m = model(A="1", B="2", C='"x"', D="FORMAT([A], \"0\")")
+        self.assertEqual(codes(m), [])  # a source without formats
+        m["measures"][0]["formatString"] = "0"
+        self.assertEqual([f[1:] for f in check_model(m, None, date(2026, 1, 1))],
+                         [("M12", "measure số chưa có định dạng hiển thị", ["B"])])
+
+    def test_relationships(self):
+        link = {"fromTable": "T A", "fromColumn": "k", "toTable": "U", "toColumn": "k", "isActive": False,
+                "crossFilteringBehavior": "OneDirection", "fromCardinality": "Many", "toCardinality": "One"}
+        columns = [{"tableName": "T A", "name": "k", "dataType": "String"}, {"tableName": "U", "name": "k", "dataType": "Int64"}]
+        self.assertEqual(codes(model(columns=columns, relationships=[link], A="1")), ["M13", "M14"])
+        used_by = "CALCULATE([B], USERELATIONSHIP(U[k], 'T A'[k]))"
+        self.assertEqual(codes(model(relationships=[link], A=used_by)), [])
+
     def test_unused_variable_hides_the_365_warning(self):
         self.assertEqual(codes(model(A="VAR d = [m] - 365 RETURN [x]")), ["M4"])
         self.assertEqual(codes(model(A="VAR d = [m] - 365 RETURN d")), ["M5"])

@@ -11,6 +11,7 @@ Leave the path of the report out of the command; it is filled in. Pages may be g
 Without --apply the changes are only shown. A result with new broken links or structure errors is not written;
 --force writes it anyway. Steps that only make sense together, such as adding a chart and its fields, go in one run:
   ... --apply pbi visual add --page "Page A" --type line_chart -n chart1 then pbi visual bind chart1 --page "Page A" ...
+  ... --apply steps <file.txt>     the same from a file: one command on each line, # starts a comment
 "<command> --help" shows the options. What each tool can do: harness/README.md.
   pbi          visual | filters | format | bookmarks | report
   pbir-utils   sanitize | extract-metadata | clear-filters | disable-interactions | set-page-order | ...
@@ -20,6 +21,7 @@ from __future__ import annotations
 
 import json
 import os
+import shlex
 import subprocess
 import sys
 import venv
@@ -123,7 +125,15 @@ def wireframe(report: Path, words: List[str]) -> int:
 
 
 def steps_of(words: List[str]) -> List[List[str]]:
-    """The commands between the words `then`."""
+    """The commands between the words `then`, or on the lines of a file."""
+    if words[0] == "steps" and len(words) == 2:
+        # A backslash is part of a Windows path, not an escape.
+        lines = [shlex.shlex(line, posix=True, punctuation_chars=False)
+                 for line in Path(words[1]).read_text(encoding="utf-8-sig").splitlines()]
+        for lexer in lines:
+            lexer.whitespace_split, lexer.escape = True, ""
+        found = [step for step in map(list, lines) if step]
+        words = [word for step in found for word in ("then", *step)][1:]
     steps: List[List[str]] = [[]]
     for word in words:
         if word == "then":
@@ -155,7 +165,7 @@ def main() -> int:
             apply, force = apply or words[0] == "--apply", force or words[0] == "--force"
             words = words[1:]
         if not words:
-            raise ValueError("cần tên công cụ sau tên báo cáo: pbi, pbir-utils, edit, ms hoặc wireframe")
+            raise ValueError("cần tên công cụ sau tên báo cáo: pbi, pbir-utils, edit, steps, ms hoặc wireframe")
         if not (report / "definition" / "pages").is_dir():
             raise ValueError(f"{report} không phải thư mục .Report định dạng PBIR")
         if words[0] == "ms":

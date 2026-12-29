@@ -75,6 +75,57 @@ class ReportToolTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.run_edit("swap-field", "all", "[Measure A]", "Table A[Column A]")
 
+    def test_swap_field_repairs_a_deleted_measure(self):
+        path = self.report / "definition/pages/p1/visuals/v1/visual.json"
+        path.write_text(path.read_text().replace("Measure A", "Gone"))
+        with self.assertRaises(ValueError):
+            self.run_edit("swap-field", "all", "[Gone]", "[Measure B]")
+        self.assertEqual(self.run_edit("swap-field", "all", "Table A[Gone]", "[Measure B]")[0], 0)
+        self.assertEqual(list(load_parts(self.report).visuals[0].fields), ["Table A.Measure B"])
+
+    def boxes(self):
+        return {v.id: v.box for v in load_parts(self.report).visuals}
+
+    def test_align_and_distribute(self):
+        self.run_edit("copy-visual", "v1", "Page A", "Page A", "73", "5")
+        third = next(k for k in self.boxes() if k not in ("v1", "v2"))
+        self.run_edit("distribute", "Page A", "across", "v1", third, "v2")
+        self.assertEqual(self.boxes()["v2"][0], 36.5)
+        self.run_edit("align", "Page A", "bottom", "v1", third)
+        self.assertEqual(self.boxes()[third], (73, 0, 83, 10))
+        for words in (("align", "Page A", "up", "v1", "v2"), ("align", "Page A", "left", "v1", "v1")):
+            with self.assertRaises(ValueError):
+                self.run_edit(*words)
+
+    def test_copy_format_keeps_the_content(self):
+        folder = self.report / "definition/pages/p1/visuals"
+
+        def text(value):
+            return {"expr": {"Literal": {"Value": f"'{value}'"}}}
+
+        first, second = read(folder / "v1/visual.json"), read(folder / "v2/visual.json")
+        single = {"properties": {"b": 1}, "selector": {"metadata": "Table A.Measure A"}}
+        first["visual"].update(objects={"grid": [{"properties": {"a": 1}}, single]},
+                               visualContainerObjects={"title": [{"properties": {"text": text("One"), "size": 9}}]})
+        own = {"properties": {"b": 2}, "selector": {"metadata": "Table A.Measure A"}}
+        second["visual"].update(objects={"grid": [{"properties": {"a": 2}}, own]},
+                                visualContainerObjects={"title": [{"properties": {"text": text("Two")}}]})
+        (folder / "v1/visual.json").write_text(json.dumps(first))
+        (folder / "v2/visual.json").write_text(json.dumps(second))
+        self.assertEqual(self.run_edit("copy-format", "Page A", "v1", "Page A", "v2")[0], 0)
+        found = read(folder / "v2/visual.json")["visual"]
+        self.assertEqual(found["objects"], {"grid": [{"properties": {"a": 1}}, own]})
+        self.assertEqual(found["visualContainerObjects"], {"title": [{"properties": {"size": 9, "text": text("Two")}}]})
+
+    def test_steps_from_a_file(self):
+        file = self.root / "steps.txt"
+        file.write_text('# note\nedit rename-page "Page A" "Page B"\n\npbir-utils extract-metadata C:\\a\\b.csv\n')
+        self.assertEqual(report_tool.steps_of(["steps", str(file)]), [
+            ["edit", "rename-page", "Page A", "Page B"], ["pbir-utils", "extract-metadata", "C:\\a\\b.csv"]])
+        file.write_text("# nothing\n")
+        with self.assertRaises(ValueError):
+            report_tool.steps_of(["steps", str(file)])
+
     def test_a_result_with_broken_links_is_not_written(self):
         with contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(out):
             with draft_of(self.report) as draft:

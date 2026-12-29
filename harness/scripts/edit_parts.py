@@ -4,7 +4,11 @@
   rename-page <page> <new name>                  only the name readers see
   copy-visual <visual> <from page> <to page> [<x> <y>]
   swap-field <page | all> <old> <new> [<visual>] show another measure or column; keeps role, format, sorting
-<old> and <new>: [Measure] or Table[Column], both of the same kind.
+  copy-format <page> <visual> <to page> <visual ...>   colors, fonts and other settings, to visuals of the same type
+  align <page> <left|right|top|bottom|center|middle|width|height> <visual> <visual ...>   like the first one
+  distribute <page> <across|down> <visual> <visual> <visual ...>   the same space between them
+<old> and <new>: [Measure] or Table[Column], both of the same kind. <old> may be gone from the model: this repairs
+visuals that still show it.
 """
 from __future__ import annotations
 
@@ -176,7 +180,14 @@ def swap_field(report: Path, page: str, old: str, new: str, visual: str = "") ->
     if not folder:
         raise ValueError("cần model .SemanticModel cạnh báo cáo để biết trường nào là cột, trường nào là measure")
     names = names_in(read_folder(folder))
-    before, after = find_field(old, names), find_field(new, names)
+    after = find_field(new, names)
+    try:
+        before = find_field(old, names)
+    except ValueError:
+        table, _, name = old.strip().partition("[")
+        if not table or not name:
+            raise ValueError(f"model không có {old}; nếu nó đã bị xoá, hãy viết cả tên bảng: Bảng[Tên]") from None
+        before = Field(after.kind, table.strip().strip("'"), name.rstrip("]"))
     if before.kind != after.kind:
         raise ValueError("hai trường phải cùng loại: cùng là measure hoặc cùng là cột")
     pages = sorted((report / "definition/pages").glob("*/page.json")) if page == "all" else [find_page(report, page)]
@@ -212,9 +223,86 @@ def swap_field(report: Path, page: str, old: str, new: str, visual: str = "") ->
     print(f"Đã đổi ở {changed} visual. Kiểm tra lại tiêu đề của chúng.")
 
 
+def copy_format(report: Path, page: str, visual: str, target: str, *visuals: str) -> None:
+    """What belongs to the content stays: title, subtitle, alt text, links, and settings of single fields."""
+    _, source = find_visual(find_page(report, page), visual)
+    look = source.get("visual", {})
+    if not look:
+        raise ValueError("nhóm không có định dạng để chép")
+
+    def general(entries: List[Item]) -> List[Item]:
+        return [e for e in entries if "metadata" not in e.get("selector", {}) and "data" not in e.get("selector", {})]
+
+    for key in visuals:
+        path, item = find_visual(find_page(report, target), key)
+        goal = item.get("visual", {})
+        if goal.get("visualType") != look.get("visualType"):
+            raise ValueError(f"{key} là {goal.get('visualType')}, không cùng loại với {look.get('visualType')}")
+        objects = {name: general(entries) for name, entries in look.get("objects", {}).items() if name != "general"}
+        for name, entries in goal.get("objects", {}).items():
+            own = entries if name == "general" else [e for e in entries if e not in general(entries)]
+            objects[name] = objects.get(name, []) + own
+        goal["objects"] = json.loads(json.dumps({name: entries for name, entries in objects.items() if entries}))
+        frame, old = json.loads(json.dumps(look.get("visualContainerObjects", {}))), goal.get("visualContainerObjects", {})
+        for name in CONTENT:
+            frame.pop(name, None)
+            if name in old:
+                frame[name] = old[name]
+        for name in ("title", "subTitle"):
+            for entry in frame.get(name, []):
+                entry.get("properties", {}).pop("text", None)
+            text = next((e["properties"]["text"] for e in old.get(name, []) if "text" in e.get("properties", {})), None)
+            if text:
+                frame.setdefault(name, [{"properties": {}}])[0].setdefault("properties", {})["text"] = text
+        goal["visualContainerObjects"] = frame
+        write(path, item)
+
+
+def placed(report: Path, page: str, keys: Tuple[str, ...]) -> List[Tuple[Path, Item]]:
+    found = [find_visual(find_page(report, page), key) for key in keys]
+    if len({item["name"] for _, item in found}) < len(found):
+        raise ValueError("một visual được nêu hai lần")
+    if len({item.get("parentGroupName") for _, item in found}) > 1:
+        raise ValueError("các visual phải cùng nằm trong một nhóm, hoặc cùng nằm ngoài nhóm")
+    return found
+
+
+def align(report: Path, page: str, side: str, *keys: str) -> None:
+    if side not in SIDES:
+        raise ValueError(f"chọn một trong: {', '.join(SIDES)}")
+    (_, first), *others = placed(report, page, keys)
+    start, size, share = SIDES[side]
+    for path, item in others:
+        here, goal = item["position"], first["position"]
+        if share is None:
+            here[size] = goal[size]
+        else:
+            here[start] = goal[start] + (goal[size] - here[size]) * share
+        write(path, item)
+
+
+def distribute(report: Path, page: str, way: str, *keys: str) -> None:
+    if way not in ("across", "down"):
+        raise ValueError("chọn across (ngang) hoặc down (dọc)")
+    start, size = ("x", "width") if way == "across" else ("y", "height")
+    found = sorted(placed(report, page, keys), key=lambda f: f[1]["position"][start])
+    boxes = [item["position"] for _, item in found]
+    gap = (boxes[-1][start] - boxes[0][start] - sum(b[size] for b in boxes[:-1])) / (len(boxes) - 1)
+    if gap < 0:
+        raise ValueError("không đủ chỗ: các visual sẽ đè lên nhau")
+    for (path, item), before in zip(found[1:-1], boxes):
+        item["position"][start] = round(before[start] + before[size] + gap, 2)
+        write(path, item)
+
+
+CONTENT = ("general", "visualLink", "visualTooltip")
+SIDES = {"left": ("x", "width", 0), "center": ("x", "width", .5), "right": ("x", "width", 1), "width": ("x", "width", None),
+         "top": ("y", "height", 0), "middle": ("y", "height", .5), "bottom": ("y", "height", 1), "height": ("y", "height", None)}
+MANY = 99
 COMMANDS: Dict[str, Tuple[Callable[..., None], int, int]] = {
     "copy-page": (copy_page, 2, 2), "rename-page": (rename_page, 2, 2),
     "copy-visual": (copy_visual, 3, 5), "swap-field": (swap_field, 3, 4),
+    "copy-format": (copy_format, 4, MANY), "align": (align, 4, MANY), "distribute": (distribute, 5, MANY),
 }
 
 
