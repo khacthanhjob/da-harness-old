@@ -116,8 +116,8 @@ def basic_problems(report: Path) -> List[Problem]:
     pages = report / "definition" / "pages"
     known = set()
     for folder in sorted(p for p in pages.glob("*") if any(p.rglob("*.json"))):
-        if not re.fullmatch(r"[\w-]{1,50}", folder.name):
-            add(folder, "the name of a page folder may only have letters, digits, _ and -; Power BI ignores this page", "NAME")
+        if not re.fullmatch(r"[A-Za-z0-9_-]{1,50}", folder.name):
+            add(folder, "the name of a page folder may only have up to 50 letters without accents, digits, _ and -; Power BI skips this page without a word", "NAME")
         page = contents.get(folder / "page.json")
         if page is None:
             if not (folder / "page.json").is_file():
@@ -239,9 +239,6 @@ def resource_problems(report: Path, base: Path) -> List[Problem]:
 def folder_problems(report: Path, base: Path) -> List[Problem]:
     """What Power BI ignores or trips over without saying so."""
     found = []
-    for page in sorted((report / "definition/pages").glob("*/page.json")):
-        if not re.fullmatch(r"[A-Za-z0-9_-]+", page.parent.name):
-            found.append(Problem(ERROR, "NAME", short(page, base), "Power BI skips this page: the folder name may only have letters, digits, _ and -"))
     model = model_folder(report)
     folders = [folder for folder in (report, model) if folder]
     longest = max((path for folder in folders for path in folder.rglob("*")), key=lambda path: len(str(path)), default=report)

@@ -175,6 +175,8 @@ On 2026-12-29, on the design sample in Power BI Desktop. The files of the sample
 | `time_visuals.py` | Works. With `--runs 1` every visual took 0 ms, because the slow first query of the connection was taken off; fixed |
 | Reload after `report_tool.py --apply` and `backup.py restore` | Works. With unsaved changes in Desktop nothing is reloaded, as intended |
 | `desktop_bridge.py screenshot` | Works. Right after a reload the pictures were half drawn; it now waits until the page is finished |
+| `check_structure.py` on Windows | T5 finds a property that Microsoft's `powerbi-modeling-mcp.exe` does not know; NAME and DATA find a wrong page folder and waiting query changes (tried on a broken copy). A wrong page folder was reported twice; fixed |
+| `report_tool.py --apply edit rename-page`, then restore | Works, with the reload both times. Name the backup to restore: without an id, a refused change makes `restore` pick an older backup |
 | MCP: query metrics | Works; used by `time_visuals.py --detail` |
 | MCP: transactions | Begin, create a measure, roll back: the measure is gone |
 | MCP: refresh of one table | `RefreshWithXMLA` was accepted without an error |

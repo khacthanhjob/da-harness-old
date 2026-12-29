@@ -77,14 +77,21 @@ class CheckStructureTest(unittest.TestCase):
 
     def test_folders_that_power_bi_skips_or_that_are_waiting(self):
         self.assertEqual(check_structure.folder_problems(self.report, self.root), [])
-        page = self.report / "definition/pages/page a"
-        page.mkdir()
-        (page / "page.json").write_text("{}")
         (self.root / "A.SemanticModel/.pbi").mkdir()
         (self.root / "A.SemanticModel/.pbi/unappliedChanges.json").write_text("{}")
         with mock.patch.object(check_structure, "MAX_PATH", 10):
             found = check_structure.folder_problems(self.report, self.root)
-        self.assertEqual([(p.level, p.code) for p in found], [("ERROR", "NAME"), ("WARN", "NAME"), ("WARN", "DATA")])
+        self.assertEqual([(p.level, p.code) for p in found], [("WARN", "NAME"), ("WARN", "DATA")])
+
+    def test_page_folder_that_power_bi_skips_is_named_once(self):
+        for name in ("page a", "trangé"):
+            page = self.report / "definition/pages" / name
+            page.mkdir()
+            (page / "page.json").write_text("{}")
+            found = [p for p in check_structure.problems_of(self.report, with_model=False)[0] if p.code == "NAME"]
+            self.assertEqual([(p.level, Path(p.file).name) for p in found], [("ERROR", name)])
+            (page / "page.json").unlink()
+            page.rmdir()
 
     @unittest.skipUnless(check_structure.shutil.which("git"), "needs git")
     def test_data_that_is_in_git(self):
