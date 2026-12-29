@@ -10,7 +10,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 from check_model import check_card_rows, with_real_mains  # noqa: E402
 from build_card import add_card, parse_origin, plan_cards  # noqa: E402
-from card_layout import side_problem, side_waste, sub_position, tile_of  # noqa: E402
+from card_layout import RIGHT, arrange, grid_of, group_problem, side_problem, side_waste, sub_position, tile_of  # noqa: E402
 from project_config import ProjectConfig  # noqa: E402
 from report_refs import ReportRefs, load_refs  # noqa: E402
 
@@ -181,6 +181,64 @@ class CardTest(unittest.TestCase):
         wide = tile(["Chỉ số A", "Chỉ số B"], width=1872)
         self.assertLess(wide.share, short.share)  # the main number takes no more than it needs
         self.assertIn("nội dung chỉ cần", side_waste(wide, row))
+
+    def test_least_empty_space_first(self):
+        def way(count, room=1872, *asked):
+            return arrange(count, room, 168, 390, *asked)
+        self.assertEqual([way(n) for n in (1, 2, 3)], [("right", 1)] * 3)
+        self.assertEqual([way(n) for n in (4, 6)], [("right", 2)] * 2)
+        self.assertEqual(way(8), ("below", 2))
+        self.assertEqual(way(5)[1], 1)  # two lines would not be equal
+        self.assertEqual(way(4, 900), ("below", 2))
+        self.assertEqual(way(2, 900), ("below", 1))
+        self.assertEqual(way(4, 1872, "below"), ("below", 1))
+        self.assertEqual(way(4, 1872, None, 1), ("below", 1))
+        self.assertEqual(way(4, 900, "right"), ("below", 2))
+
+    def test_four_tiles_stand_in_two_equal_lines(self):
+        names = ["Metric A", "Metric B", "Metric C", "Metric D"]
+        page = self.report / "definition/pages/p/page.json"
+        page.write_text(json.dumps({"displayName": "Kho", "width": 1920, "height": 700}), encoding="utf-8")
+        model = {"tables": [], "columns": [],
+                 "measures": [{"name": n, "tableName": "KPI", "expression": "1"} for n in [*names, "Last"]]}
+
+        def plan():
+            found = plan_cards(model, names, CONFIG["cardPeriods"], CONFIG)
+            return {**found, "originTables": {m["name"].lower(): m["tableName"] for m in model["measures"]}}
+        model["measures"] += plan()["measures"]
+
+        def card(subs=None, lines=None, **place):
+            with contextlib.redirect_stdout(io.StringIO()):
+                path = add_card(self.report, "kho", plan(), names, place, subs, lines=lines)
+            data = json.loads(path.read_text(encoding="utf-8"))
+            objects, position = data["visual"]["objects"], data["position"]
+            mains = [p["queryRef"] for p in data["visual"]["query"]["queryState"]["Data"]["projections"]]
+            tile = tile_of(objects, mains, position["width"], position["height"], names)
+            return sub_position(objects), grid_of(objects, 4), position, tile, group_problem(objects, mains, 1872, names, 390)
+
+        subs, grid, position, tile, problem = card()
+        self.assertEqual((subs, grid, position["height"], tile.height, problem), (RIGHT, (2, 2), 164, 76, ""))
+        self.assertLess(position["width"], 1400)  # room for another visual next to it
+        self.assertEqual((side_problem(tile, 390), side_waste(tile, 390)), ("", ""))
+        self.assertEqual(card()[:3], (subs, grid, position))  # stays as it is
+        subs, grid, position, _, problem = card("below", 1)
+        self.assertEqual((subs, grid, position["width"], position["height"]), ("below", (4, 1), 1872, 140))
+        self.assertIn("2 hàng đều nhau", problem)
+        self.assertEqual(card()[:2], ("below", (4, 1)))
+        self.assertEqual(card("right")[:2], (RIGHT, (2, 2)))
+        self.assertEqual(card(width=900)[:2], ("below", (2, 2)))
+        self.assertEqual(card(width=900)[2]["height"], 292)
+
+    def test_lines_have_the_same_number_of_tiles(self):
+        with self.assertRaises(ValueError):
+            add_card(self.report, "kho", {"cards": [{}] * 5, "measures": []}, [], {}, lines=2)
+        def value(text):
+            return {"expr": {"Literal": {"Value": text}}}
+        objects = {"layout": [{"properties": {"orientation": value("0D"), "columnCount": value("3L")}}]}
+        self.assertIn("không đều", group_problem(objects, list("abcde"), 1872, [], 390))
+        self.assertEqual(group_problem(objects, list("abcdef"), 1872, [], 390), "")
+        del objects["layout"][0]["properties"]["orientation"]
+        self.assertEqual(group_problem(objects, list("abcde"), 1872, [], 390), "")  # one line that scrolls
 
     def test_generated_cards_follow_the_measure_rules(self):
         for style in ("modern", "prefix"):
