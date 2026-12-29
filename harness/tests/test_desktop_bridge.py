@@ -171,5 +171,18 @@ class ProjectTest(unittest.TestCase):
         self.assertEqual([forced.tick() for _ in range(2)], ["settling", "reloaded"])
 
 
+
+class PictureTest(unittest.TestCase):
+    def test_waits_until_the_page_is_drawn(self):
+        class Fake:
+            shots = [b"done", b"done", b"half", b"empty"]
+
+            def screenshot(self, page_id):
+                return self.shots.pop()
+        sleep = desktop_bridge.time.sleep
+        self.addCleanup(setattr, desktop_bridge.time, "sleep", sleep)
+        desktop_bridge.time.sleep = lambda seconds: None
+        self.assertEqual(desktop_bridge.picture(Fake(), "p"), b"done")
+
 if __name__ == "__main__":
     unittest.main()

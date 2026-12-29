@@ -43,6 +43,7 @@ PIPE_PREFIX = "pbi-desktop-bridge-"
 STATE, RELOAD, SNAPSHOT = "application.state.get/v1", "file.reload/v1", "report.snapshot.capture/v1"
 TIMEOUT_S = 60
 INTERVAL_S = 1
+SAME_TWICE = 6  # a page is drawn when two pictures in a row are the same
 BAR_WAIT_S = 10  # the "Refresh now" bar shows up a moment after a reload
 REFRESH_TIMEOUT_S = 900
 OPEN_TIMEOUT_S = 300
@@ -463,6 +464,18 @@ def watch(report: Path, discard_unsaved: bool, refresh_button: str = "") -> None
             time.sleep(INTERVAL_S)
 
 
+def picture(desktop: Any, page_id: str) -> bytes:
+    """A picture of the finished page: right after a reload the first ones are half drawn."""
+    before = b""
+    for _ in range(SAME_TWICE):
+        now = desktop.screenshot(page_id)
+        if now == before:
+            break
+        before = now
+        time.sleep(1)
+    return now
+
+
 def take_screenshots(report: Path, output: Path, only: Optional[str]) -> None:
     pages = [json.loads(p.read_text(encoding="utf-8-sig")) for p in sorted(report.glob("definition/pages/*/page.json"))]
     pages = [p for p in pages if only is None or only.casefold() in (p["displayName"].casefold(), p["name"].casefold())]
@@ -475,7 +488,7 @@ def take_screenshots(report: Path, output: Path, only: Optional[str]) -> None:
             title = re.sub(r"[^\w-]+", "_", page["displayName"])
             path = output / f"{title}_{page['name'][:8]}.png"
             try:
-                path.write_bytes(desktop.screenshot(page["name"]))
+                path.write_bytes(picture(desktop, page["name"]))
             except ConnectionLost as error:
                 raise ConnectionLost(f"{error}. A minimized window cannot be captured; ask the user to restore it, it does not have to be in front") from error
             print(f"Captured {path}")

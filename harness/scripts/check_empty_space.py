@@ -13,7 +13,6 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-import time
 import zlib
 from collections import Counter
 from pathlib import Path
@@ -21,7 +20,7 @@ from typing import Any, Dict, List, NamedTuple, Optional, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from check_report_design import UNTITLED_TYPES  # noqa: E402
-from desktop_bridge import BridgeError, connect, report_folder  # noqa: E402
+from desktop_bridge import BridgeError, connect, picture, report_folder  # noqa: E402
 from pair_columns import TABLES  # noqa: E402
 from project_config import ConfigError, load_config  # noqa: E402
 from report_fonts import literal_value  # noqa: E402
@@ -32,7 +31,6 @@ VIEW_MARGIN = 10  # px that Desktop keeps around the page
 EDGE, TITLE, SCROLL_BAR = 6, 44, 24  # px of the page that are no content: border, title with its line, scroll bar
 FAINT = 60  # gridlines and separators differ less than this from the background
 RESERVE = 24  # px to keep below the content: a table without it gets a scroll bar
-SAME_TWICE = 6  # a page is drawn when two pictures in a row are the same
 
 
 class Image(NamedTuple):
@@ -152,18 +150,6 @@ def title_of(visual: Dict[str, Any]) -> str:
         if isinstance(text, str) and text:
             return f'"{text}"'
     return visual["visualType"]
-
-
-def picture(desktop: Any, page_id: str) -> bytes:
-    """A picture of the finished page: right after a reload the first ones are half drawn."""
-    before = b""
-    for _ in range(SAME_TWICE):
-        now = desktop.screenshot(page_id)
-        if now == before:
-            break
-        before = now
-        time.sleep(1)
-    return now
 
 
 def main() -> int:
