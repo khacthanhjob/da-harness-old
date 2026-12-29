@@ -23,7 +23,7 @@ class CheckAllTest(unittest.TestCase):
         self.assertEqual(self.outcome({"check_links.py": 1})[0], 1)
         code, text = self.outcome({"check_links.py": 1, "check_data.py": 2})
         self.assertEqual(code, 2)
-        self.assertIn("CHƯA CHẠY ĐƯỢC", text)
+        self.assertIn("COULD NOT RUN", text)
 
     def test_every_script_is_there(self):
         for _, script in check_all.FILES + check_all.LIVE:

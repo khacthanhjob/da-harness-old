@@ -67,7 +67,7 @@ def main() -> int:
         backup = Backup("header_gap", config, [args.report])
         pages = sorted((args.report / "definition" / "pages").glob("*/page.json"))
         if not pages:
-            raise ValueError("không tìm thấy trang nào; cần thư mục .Report ở định dạng PBIR")
+            raise ValueError("no page found; a .Report folder in PBIR format is needed")
         for path in pages:
             page = json.loads(path.read_text(encoding="utf-8-sig"))
             if page["width"] < MIN_PAGE_WIDTH or page.get("visibility") == "HiddenInViewMode":
@@ -79,14 +79,14 @@ def main() -> int:
             if not shift:
                 continue
             changed += 1
-            print(f"  {page['displayName']}: dời phần nội dung {shift:+g} px, trang cao {page['height']:g} px")
+            print(f"  {page['displayName']}: content moved {shift:+g} px, page height {page['height']:g} px")
             if args.apply:
                 for target, data in [(path, page)] + [(i.path, i.data) for i in items if i.data != i.original]:
                     backup.write(target, json.dumps(data, indent=2, ensure_ascii=False) + "\n")
     except (OSError, ConfigError, ValueError, KeyError) as error:
-        print(f"Không chỉnh được khoảng cách: {error}", file=sys.stderr)
+        print(f"Could not adjust the gap: {error}", file=sys.stderr)
         return 2
-    print(f"{'Đã ghi' if args.apply else 'Mới xem trước, chưa ghi:'} {changed} trang.")
+    print(f"{'Written:' if args.apply else 'Preview only, not written:'} {changed} pages.")
     if backup.message():
         print(backup.message())
     if args.apply and changed and config["autoReload"]:

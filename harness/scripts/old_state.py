@@ -43,7 +43,7 @@ def before_backup(config: ProjectConfig, since: str) -> Dict[Path, Optional[byte
     if since == LATEST:
         since = next(iter(backups), "")
     if since not in backups:
-        raise ValueError(f"không có bản sao lưu hay mốc git {since or LATEST}")
+        raise ValueError(f"there is no backup or git revision {since or LATEST}")
     root, found = config.root.resolve(), {}
     for name, manifest in backups.items():  # newest first, so the oldest content wins
         if natural(name) >= natural(since):
@@ -71,7 +71,7 @@ def old_report(report: Path, since: str, config: ProjectConfig) -> Iterator[Path
                 content = git(folder, "archive", "--format=tar", since)
                 if content is None:
                     if folder == folders[0]:
-                        raise ValueError(f"{since} chưa có báo cáo này")
+                        raise ValueError(f"{since} does not have this report")
                     continue
                 place = target / folder.relative_to(base)
                 place.mkdir(parents=True, exist_ok=True)

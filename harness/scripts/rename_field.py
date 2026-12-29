@@ -65,31 +65,31 @@ def find_rename(old: str, new: str, names: Names) -> Rename:
     new = new.strip()
     match = re.fullmatch(r"\s*(?P<table>[^\[]*?)\s*\[(?P<field>.+)\]\s*", old)
     if not new or re.search(r"[\r\n\t]", new):
-        raise ValueError("tên mới không hợp lệ")
+        raise ValueError("the new name is not valid")
     if not match:
         table = names.get(unquote(old.strip()).casefold())
         if not table:
-            raise ValueError(f"không có bảng {old}; measure viết là [{old}], cột viết là Bảng[{old}]")
+            raise ValueError(f"there is no table {old}; write a measure as [{old}] and a column as Table[{old}]")
         if new.casefold() in names and not same(new, table.name):
-            raise ValueError(f"đã có bảng {new}")
+            raise ValueError(f"there already is a table {new}")
         return Rename(TABLE, table.name, table.name, new)
     field, wanted = match["field"].casefold(), unquote(match["table"])
     if wanted and wanted.casefold() not in names:
-        raise ValueError(f"không có bảng {wanted}")
+        raise ValueError(f"there is no table {wanted}")
     tables = [names[wanted.casefold()]] if wanted else list(names.values())
     found = [(MEASURE, t, t.measures[field]) for t in tables if field in t.measures]
     if wanted:
         found += [(COLUMN, t, t.columns[field]) for t in tables if field in t.columns]
         found += [(HIERARCHY, t, t.hierarchies[field]) for t in tables if field in (t.hierarchies or {})]
     if not found:
-        raise ValueError(f"không có {old} trong model" + ("" if wanted else "; cột phải viết là Bảng[Cột]"))
+        raise ValueError(f"there is no {old} in the model" + ("" if wanted else "; write a column as Table[Column]"))
     kind, table, name = found[0]
     if not same(new, name):
         taken = {**table.columns, **table.measures, **(table.hierarchies or {})}
         if new.casefold() in taken:
-            raise ValueError(f"bảng {table.name} đã có {taken[new.casefold()]}")
+            raise ValueError(f"table {table.name} already has {taken[new.casefold()]}")
         if kind == MEASURE and any(new.casefold() in t.measures for t in names.values()):
-            raise ValueError(f"đã có measure {new}")
+            raise ValueError(f"there already is a measure {new}")
     return Rename(kind, table.name, name, new)
 
 
@@ -117,7 +117,7 @@ def dax_edits(text: str, rename: Rename, names: Names, table: str = "", makes_ta
         if rename.kind == TABLE:
             if name.kind == "table" and same(name.name, rename.old):
                 if text[name.start] != "'" and old in dax.variables:
-                    raise ValueError(f"{rename.old} vừa là bảng vừa là biến")
+                    raise ValueError(f"{rename.old} is both a table and a variable")
                 edits.append((name.start, name.end, "'" + rename.new.replace("'", "''") + "'"))
             continue
         if rename.kind == HIERARCHY or name.kind != "field" or not same(name.name, rename.old):
@@ -140,9 +140,9 @@ def dax_edits(text: str, rename: Rename, names: Names, table: str = "", makes_ta
             if columns == [rename.table] or (same(table, rename.table) and not makes_table):
                 edits.append(new)
             elif not (table and old in names[table.casefold()].columns and not makes_table):
-                raise ValueError(f"[{name.name}] có thể là cột của {', '.join(columns)}; hãy ghi rõ Bảng[Cột]")
+                raise ValueError(f"[{name.name}] may be a column of {', '.join(columns)}; write it as Table[Column]")
         else:
-            raise ValueError(f"[{name.name}] có thể là measure, cột hoặc cột tạm; hãy ghi rõ Bảng[Cột] hoặc đổi tên cột tạm")
+            raise ValueError(f"[{name.name}] may be a measure, a column or a temporary column; write it as Table[Column] or rename the temporary column")
     return edits
 
 
@@ -208,7 +208,7 @@ def rename_in_tmdl(text: str, rename: Rename, names: Names, culture: bool = Fals
             edits += [(formula.start + a, formula.start + b, new) for a, b, new in found]
         elif (formula.language == M and rename.kind == TABLE and not same(formula.table, rename.old)
               and m_names(body, rename.old)):
-            raise ValueError(f"truy vấn nguồn của {formula.owner} dùng lại truy vấn {rename.old}; hãy đổi tên bảng này trong Power Query")
+            raise ValueError(f"the source query of {formula.owner} uses the query {rename.old}; rename this table in Power Query")
     text = replaced(text, edits)
     return own_name(text, rename) if rename.kind == COLUMN else text
 
@@ -307,7 +307,7 @@ def rename_in_extensions(data: Dict[str, Any], rename: Rename, names: Names) -> 
                     measure["expression"] = replaced(
                         measure["expression"], dax_edits(measure["expression"], rename, names, entity["name"]))
                 except ValueError as error:
-                    raise ValueError(f"measure {measure['name']} của báo cáo: {error}") from error
+                    raise ValueError(f"measure {measure['name']} of the report: {error}") from error
             for reference in measure.get("references", {}).get("measures", []):
                 if same(reference.get("entity"), rename.table) and reference.get("schema") != "extension":
                     if rename.kind == MEASURE and same(reference.get("name"), rename.old):
@@ -344,9 +344,9 @@ class Project:
 def load_project(report: Path) -> Project:
     model = model_folder(report)
     if not (report / "definition" / "pages").is_dir():
-        raise ValueError("cần thư mục .Report ở định dạng PBIR")
+        raise ValueError("a .Report folder in PBIR format is needed")
     if not model:
-        raise ValueError("báo cáo không dùng model nằm cùng project; cần .pbip có thư mục .SemanticModel")
+        raise ValueError("the report does not use a model of the same project; a .pbip with a .SemanticModel folder is needed")
     files = [*definition_of(model).rglob("*.tmdl"), *(report / "definition").rglob("*.json")]
     layout = model / "diagramLayout.json"
     return Project(report, model, {p: read_text(p) for p in [*files, *([layout] if layout.is_file() else [])]}, {})
@@ -480,28 +480,28 @@ def main() -> int:
             renames.append(rename)
             files = [p for p, t in project.texts.items() if before.get(p) != t]
             in_model = sum(1 for p in files if p.is_relative_to(project.model))
-            print(f"  {rename}: {in_model} file model, {len(files) - in_model} file báo cáo")
+            print(f"  {rename}: {in_model} model files, {len(files) - in_model} report files")
         if not renames:
-            print("Tên không đổi.")
+            print("The name stays the same.")
             return 0
         problems = new_problems(project, original)
         if problems:
-            raise ValueError("đổi tên sẽ làm hỏng liên kết, chưa ghi gì:\n  " + "\n  ".join(problems))
+            raise ValueError("renaming would break links, nothing written:\n  " + "\n  ".join(problems))
         for place in config_places(config, renames):
-            print(f"  NHẮC sửa trong harness.json: {place}")
+            print(f"  WARN update in harness.json: {place}")
         if not args.apply:
-            print("Mới xem trước, chưa ghi gì. Thêm --apply để ghi.")
+            print("Preview only, nothing written. Add --apply to write.")
             return 0
         if not args.discard_unsaved and config["autoReload"] and has_unsaved(args.report):
             print(UNSAVED, file=sys.stderr)
             return 1
         backup = Backup("rename_field", config, [project.report, project.model])
         count = write_all(project, original, backup.write, backup.delete)
-        print(f"Đã ghi {count} file.\n{backup.message()}")
+        print(f"Written: {count} files.\n{backup.message()}")
         if config["autoReload"]:
             print(apply_changes(args.report, model=True, discard_unsaved=args.discard_unsaved)[1])
     except (OSError, ConfigError, ValueError, KeyError) as error:
-        print(f"Không đổi tên được: {error}", file=sys.stderr)
+        print(f"Could not rename: {error}", file=sys.stderr)
         return 2
     return 0
 

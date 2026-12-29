@@ -375,19 +375,19 @@ def sync_page(
     movable = [i for i in items if i.free and i not in update_lines and i.type not in BACKGROUND_TYPES
                and (i.type not in controls or i.position["y"] >= top)]
     if movable and not snap_sizes(movable, snap, margin, page["width"] - margin):
-        notes.append("giữ nguyên kích thước: nắn thẳng sẽ làm visual đè lên nhau")
+        notes.append("sizes left as they are: aligning would make visuals overlap")
     return items, notes
 
 
 def describe(item: Item) -> str:
     name = ", ".join(item.fields[:1]) or item.type
     if item.original is None:
-        return f"thêm     {item.type} {name}"
+        return f"add      {item.type} {name}"
     keys = ("x", "y", "width", "height")
     old, new = ([round(p[k], 1) for k in keys] for p in (item.original["position"], item.position))
     if old != new:
-        return f"đổi chỗ  {item.type} {name}: {old} -> {new}"
-    return f"định dạng {item.type} {name}"
+        return f"move     {item.type} {name}: {old} -> {new}"
+    return f"format   {item.type} {name}"
 
 
 def main() -> int:
@@ -408,7 +408,7 @@ def main() -> int:
         if args.page:
             pages = [(d, p) for d, p in pages if p["displayName"].casefold() == args.page.casefold()]
         if not pages:
-            raise ValueError("không tìm thấy trang nào; cần thư mục .Report định dạng PBIR và đúng tên trang")
+            raise ValueError("no page found; a .Report folder in PBIR format and an existing page name are needed")
         total = 0
         from report_fonts import panel_radius, report_themes  # that module needs this one
 
@@ -417,23 +417,23 @@ def main() -> int:
             items, notes = sync_page(page_dir, page, config, args.snap, theme_radius)
             changed = [item for item in items if item.data != item.original]
             total += len(changed)
-            print(f"\n[{page['displayName']}] {len(changed)} visual thay đổi")
+            print(f"\n[{page['displayName']}] {len(changed)} visuals change")
             for note in notes:
-                print(f"  NHẮC {note}")
-            only_format = sum(describe(item).startswith("định dạng") for item in changed)
+                print(f"  WARN {note}")
+            only_format = sum(describe(item).startswith("format") for item in changed)
             if only_format:
-                print(f"  định dạng {only_format} visual chỉ đổi chữ hoặc khoảng trắng bên trong")
+                print(f"  format   {only_format} visuals, only text or inner spacing changes")
             for item in changed:
                 text = describe(item)
-                if not text.startswith("định dạng"):
+                if not text.startswith("format"):
                     print(f"  {text}")
                 if args.apply:
                     backup.write(item.path, json.dumps(item.data, indent=2, ensure_ascii=False) + "\n")
     except (OSError, ConfigError, ValueError, KeyError) as error:
-        print(f"Không đồng bộ được {args.report}: {error}", file=sys.stderr)
+        print(f"Could not sync {args.report}: {error}", file=sys.stderr)
         return 1
-    print(f"\n{'Đã ghi' if args.apply else 'Mới xem trước, chưa ghi:'} {total} visual."
-          + ("" if args.apply else " Thêm --apply để ghi."))
+    print(f"\n{'Written:' if args.apply else 'Preview only, not written:'} {total} visuals."
+          + ("" if args.apply else " Add --apply to write."))
     if backup.message():
         print(backup.message())
     if args.apply and total and config["autoReload"]:

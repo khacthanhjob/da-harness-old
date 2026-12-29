@@ -67,7 +67,7 @@ class CompareValuesTest(unittest.TestCase):
 
     def test_summary(self):
         lines = summary(load_parts(self.report))
-        self.assertIn("## Page A (2 visual)", lines[0])
+        self.assertIn("## Page A (2 visuals)", lines[0])
         self.assertIn("Table A.Measure A", lines[1])
         self.assertEqual(summary(load_parts(self.report), field="Column Z"), [])
 
@@ -91,7 +91,7 @@ class CompareValuesTest(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()) as out:
             self.assertEqual(check_known(read_known(file), query), 1)
         self.assertEqual(asked[0], 'EVALUATE ROW("v", CALCULATE([Measure A], T[c] = 1, T[d] = 2))')
-        self.assertIn("cần 5", out.getvalue())
+        self.assertIn("expected 5", out.getvalue())
 
     def test_unused_columns(self):
         table = self.model / "definition/tables/Table A.tmdl"
@@ -103,7 +103,7 @@ class CompareValuesTest(unittest.TestCase):
     def test_where_the_model_uses_a_field(self):
         file = self.model / "definition/relationships.tmdl"
         file.write_text("relationship r1\n\tfromColumn: 'Table A'.'Column A'\n\ttoColumn: B.C\n", encoding="utf-8")
-        self.assertEqual(used_in_model(self.model, "column a"), ["measure Measure A: Column A", "quan hệ 'Table A'.'Column A' - B.C"])
+        self.assertEqual(used_in_model(self.model, "column a"), ["measure Measure A: Column A", "relationship 'Table A'.'Column A' - B.C"])
         self.assertEqual(used_in_model(self.model, "Measure A"), ["measure Measure B: Measure A"])
 
     def test_the_open_model_against_the_files(self):
@@ -113,7 +113,7 @@ class CompareValuesTest(unittest.TestCase):
         table.write_text(table.read_text(encoding="utf-8").replace("SUM('Table A'", "SUM( 'Table A'"), encoding="utf-8")
         self.assertEqual(live_changes(live, self.model), [])
         table.write_text(table.read_text(encoding="utf-8").replace("* 2", "* 3"), encoding="utf-8")
-        self.assertEqual(live_changes(live, self.model), ["khác công thức: measure Measure B"])
+        self.assertEqual(live_changes(live, self.model), ["different formula: measure Measure B"])
 
 
 class CheckDataTest(unittest.TestCase):
@@ -143,8 +143,8 @@ class CheckDataTest(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()) as out:
             row = {"[rows]": 1200, "[d0]": 3, "[b0]": 1, "[a0]": 0, "[z0]": 9, "[d1]": 2}
             self.assertEqual(check_data.print_profile(texts, ["t"], lambda dax: [row]), 0)
-        self.assertIn("T: 1,200 dòng", out.getvalue())
-        self.assertIn("A: 3 giá trị khác nhau, 1 trống, từ 0 đến 9", out.getvalue())
+        self.assertIn("T: 1,200 rows", out.getvalue())
+        self.assertIn("A: 3 different values, 1 blank, from 0 to 9", out.getvalue())
         self.assertNotIn("MIN('T'[B])", check_data.profile_dax("T", {"B": "boolean"}))
 
     def checks(self, deep=False):
@@ -166,7 +166,7 @@ class CheckDataTest(unittest.TestCase):
             return [{"[n]": 2, "[example]": "x, y"}] if "EXCEPT" in dax else [{"[n]": 0}]
 
         found, failed = check_data.run(self.checks(), query)
-        self.assertEqual(found, ["D1 Table A[Day] -> Date[Day]: 2 giá trị không có ở bảng bên kia, ví dụ x, y"])
+        self.assertEqual(found, ["D1 Table A[Day] -> Date[Day]: 2 values that the other table does not have, for example x, y"])
         self.assertEqual(len(failed), 1)
 
 

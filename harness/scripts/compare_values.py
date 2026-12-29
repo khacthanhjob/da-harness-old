@@ -127,7 +127,7 @@ def users_of(expected: Set[str], model: Path) -> Set[str]:
                 m.casefold() for m in parse_dax_references(text, names, {}, {})["measure_refs"])
     unknown = expected - set(names)
     if unknown:
-        raise ValueError(f"model không có measure {', '.join(sorted(unknown))}")
+        raise ValueError(f"the model has no measure {', '.join(sorted(unknown))}")
     found = set(expected)
     while True:
         more = {m for m, used in uses.items() if used & found} - found
@@ -143,14 +143,14 @@ def report_differences(old: Dict[str, Any], new: Dict[str, Any], expected: Set[s
     for name in names:
         a, b = old["measures"].get(name), new["measures"].get(name)
         if name not in old["measures"]:
-            lines.append(f"  mới       [{name}]")
+            lines.append(f"  new       [{name}]")
         elif name not in new["measures"]:
             unexpected += name.casefold() not in expected
-            lines.append(f"  không còn [{name}]")
+            lines.append(f"  gone      [{name}]")
         elif not equal(a, b):
             known = name.casefold() in expected
             unexpected += not known
-            lines.append(f"  {'dự kiến  ' if known else 'KHÁC     '} [{name}]: {a} -> {b}")
+            lines.append(f"  {'expected ' if known else 'DIFFERENT'} [{name}]: {a} -> {b}")
     compared = skipped = 0
     for dax, item in new["visuals"].items():
         before = old["visuals"].get(dax)
@@ -158,24 +158,24 @@ def report_differences(old: Dict[str, Any], new: Dict[str, Any], expected: Set[s
             skipped += 1
             if "error" in item and before and "rows" in before:
                 unexpected += 1
-                lines.append(f"  KHÁC      {item['place']}: giờ báo lỗi {item['error']}")
+                lines.append(f"  DIFFERENT {item['place']}: now fails with {item['error']}")
             continue
         compared += 1
         found = differing(before["rows"], item["rows"])
         shown = values_in(dax, names)
-        measures = sorted({shown.get(v, "một cột cộng gộp") for v in found if v != "rows"})
+        measures = sorted({shown.get(v, "an aggregated column") for v in found if v != "rows"})
         if found:
             known = "rows" not in found and all(m.casefold() in expected for m in measures) or \
                 bool(expected & {m.casefold() for m in shown.values()}) and all(m.casefold() in expected for m in measures)
             unexpected += not known
-            what = ", ".join(measures + (["các nhóm hiển thị"] if "rows" in found else []))
-            lines.append(f"  {'dự kiến  ' if known else 'KHÁC     '} {item['place']}: {what}")
+            what = ", ".join(measures + (["the groups shown"] if "rows" in found else []))
+            lines.append(f"  {'expected ' if known else 'DIFFERENT'} {item['place']}: {what}")
     for line in lines if show_all else lines[:60]:
         print(line)
     if not show_all and len(lines) > 60:
-        print(f"  ... và {len(lines) - 60} mục nữa (thêm --all)")
-    print(f"Đã so {len(new['measures'])} measure và {compared} visual" + (f", {skipped} visual không so được vì đã đổi trường hoặc lỗi" if skipped else "")
-          + f". Khác ngoài dự kiến: {unexpected}.")
+        print(f"  ... and {len(lines) - 60} more (add --all)")
+    print(f"Compared {len(new['measures'])} measures and {compared} visuals" + (f", {skipped} visuals could not be compared because their fields changed or they failed" if skipped else "")
+          + f". Unexpected differences: {unexpected}.")
     return unexpected
 
 
@@ -200,7 +200,7 @@ def read_known(file: Path) -> List[Dict[str, str]]:
     with open(file, encoding="utf-8-sig", newline="") as source:
         rows = list(csv.DictReader(source))
     if not rows or not {"measure", "value"} <= set(rows[0]):
-        raise ValueError(f"{file} cần các cột measure, filter, value")
+        raise ValueError(f"{file} needs the columns measure, filter, value")
     return rows
 
 
@@ -213,7 +213,7 @@ def check_known(rows: List[Dict[str, str]], query: Query) -> int:
         try:
             expected = float(given)
         except ValueError:
-            raise ValueError(f"[{name}]: {given} không phải số; viết dạng 1234.5") from None
+            raise ValueError(f"[{name}]: {given} is not a number; write it as 1234.5") from None
         digits = len(given.partition(".")[2])
         try:
             found = query(f'EVALUATE ROW("v", CALCULATE({", ".join([measure_dax(name), *filters])}))')
@@ -221,12 +221,12 @@ def check_known(rows: List[Dict[str, str]], query: Query) -> int:
         except TimeoutError:
             raise
         except RuntimeError as error:
-            value = f"lỗi {str(error).splitlines()[0][:200]}"
+            value = f"error {str(error).splitlines()[0][:200]}"
         if isinstance(value, (int, float)) and abs(value - expected) <= 0.5000001 * 10 ** -digits:
             continue
         wrong += 1
-        print(f"  KHÁC      [{name}] {'; '.join(filters)}: cần {given}, báo cáo ra {value}")
-    print(f"Đã so {len(rows)} số, {wrong} số khác.")
+        print(f"  DIFFERENT [{name}] {'; '.join(filters)}: expected {given}, the report gives {value}")
+    print(f"Compared {len(rows)} numbers, {wrong} different.")
     return wrong
 
 
@@ -247,13 +247,13 @@ def main() -> int:
         config = load_config()
         model: Optional[Path] = model_folder(args.report)
         if not model:
-            raise ValueError("không thấy thư mục .SemanticModel của báo cáo")
+            raise ValueError("the .SemanticModel folder of the report was not found")
         store = config.output_dir / "values"
         file = store / f"{args.report.stem}.json"
         if args.command == "check" and not file.is_file():
-            raise ValueError("chưa có số để so; chạy lệnh save trước khi sửa")
+            raise ValueError("there are no numbers to compare with; run the save command before the change")
         if args.command == "known" and not args.file:
-            raise ValueError("lệnh known cần --file <file.csv>")
+            raise ValueError("the known command needs --file <file.csv>")
         known = read_known(args.file) if args.command == "known" else []
         expected = users_of({m.strip().strip("[]").casefold() for m in args.expect}, model) if args.expect else set()
         measures = sorted(m for t in names_in(read_folder(model)).values() for m in t.measures.values())
@@ -269,7 +269,7 @@ def main() -> int:
                 return 1 if check_known(known, query) else 0
             if args.command == "export":
                 folder = args.to or store
-                print(f"Đã ghi số của {export(visual_rows(args.report, model, query), measures, folder)} visual vào {folder}")
+                print(f"Numbers of {export(visual_rows(args.report, model, query), measures, folder)} visuals written to {folder}")
                 return 0
             now = {"measures": totals(measures, query), "visuals": visual_rows(args.report, model, query)}
         now = json.loads(json.dumps(now, default=str))
@@ -277,12 +277,12 @@ def main() -> int:
             file.write_text(json.dumps(now, ensure_ascii=False), encoding="utf-8")
             for name, value in now["measures"].items():
                 if isinstance(value, dict):
-                    print(f"  NHẮC [{name}] đang báo lỗi: {value['error']}")
-            print(f"Đã lưu số của {len(measures)} measure và {len(now['visuals'])} visual vào {file}")
+                    print(f"  WARN [{name}] fails with: {value['error']}")
+            print(f"Numbers of {len(measures)} measures and {len(now['visuals'])} visuals saved to {file}")
             return 0
         return 1 if report_differences(json.loads(file.read_text(encoding="utf-8")), now, expected, args.all) else 0
     except (OSError, ConfigError, ValueError, KeyError, RuntimeError) as error:
-        print(f"Không so sánh được: {error}", file=sys.stderr)
+        print(f"Could not compare: {error}", file=sys.stderr)
         return 2
 
 

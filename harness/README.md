@@ -151,14 +151,14 @@ python harness\scripts\build_measure_graph.py --model-json output\semantic_model
 | Group | Layer | Example |
 | --- | --- | --- |
 | Calculation | `period`, `diff`, `diff_pct` | Last year's value, difference, difference % |
-| Display | `title` | `Cùng kỳ đến 11/10/2024:` (one per period, shared by all cards): left side of a row |
-| Display | `main` | `1.4 tỷ`, the main number with the same kind of units as its rows (one per main measure; a percentage is shown as it is) |
-| Display | `compare` | `1.2 tỷ`, the compared value: right side of a row |
-| Display | `change` | `(+0.2 tỷ \| 17.0% ▲)`, difference and rate: right behind the compared value |
+| Display | `title` | `Same period last year to 11/10/2024:` (one per period, shared by all cards): left side of a row |
+| Display | `main` | `1.4bn`, the main number with the same kind of units as its rows (one per main measure; a percentage is shown as it is) |
+| Display | `compare` | `1.2bn`, the compared value: right side of a row |
+| Display | `change` | `(+0.2bn \| 17.0% ▲)`, difference and rate: right behind the compared value |
 | Display | `label` | `17% ▲`, or `–` when there is nothing to compare with. Text, not used on cards: ask for it with `--layers label` |
 | Display | `color` | Good, bad or neutral color, always from the same difference as the label |
 
-How the measures are organized, named and calculated: [`design/MEASURE_RULES.md`](design/MEASURE_RULES.md). `main`, `compare` and `change` return **numbers**. Units, sign, rate and arrow come from a dynamic format string (compatibility level 1601 or later), so decimal separators follow the language of the reader. For a measure that is itself a percentage (its format string contains `%`), the difference is in percentage points, e.g. `(+2.5 điểm % | 12.5% ▲)`.
+How the measures are organized, named and calculated: [`design/MEASURE_RULES.md`](design/MEASURE_RULES.md). `main`, `compare` and `change` return **numbers**. Units, sign, rate and arrow come from a dynamic format string (compatibility level 1601 or later), so decimal separators follow the language of the reader. For a measure that is itself a percentage (its format string contains `%`), the difference is in percentage points, e.g. `(+2.5 pp | 12.5% ▲)`.
 
 Create the measures in the open report, then save with Ctrl+S (without `--apply` nothing is written):
 
@@ -331,7 +331,7 @@ python harness\scripts\check_links.py "source\<report>.Report" --all
 | U1–U4 | Unused custom visuals; hidden visuals that no bookmark shows; formatting of removed fields; unused pictures |
 | P1–P5 | Tooltip and drillthrough pages that are not hidden; a report that opens on a hidden page; empty pages; two visuals that show the same; "Show items with no data" |
 
-R is `LỖI`, S and U are `NHẮC`. "Unused" only means nothing in this report uses it: ask before removing.
+R is `ERROR`, S and U are `WARN`. "Unused" only means nothing in this report uses it: ask before removing.
 
 `time_visuals.py` measures the query of every visual in the open Power BI Desktop, slowest first, with an empty cache. The filters of the report and the drawing time are not included, so use it to compare visuals. `--dax` only prints the queries and needs no Power BI Desktop.
 
@@ -450,7 +450,7 @@ python harness\scripts\check_model.py "source\<report A>.pbix" "source\<report B
 | K6–K9 | Numbers, arrows, colors or blanks of a row that contradict the main measure (K9, a reminder: two periods with the same compared value). Needs the report open in Power BI Desktop: `python harness\scripts\check_card_values.py <Name.Report>`. `build_card.py --report` runs it by itself |
 | C1 | With two or more models: same measure name, different formula |
 
-`LỖI` makes the exit code 1; `NHẮC` needs a look. `--all` lists every item.
+`ERROR` makes the exit code 1; `WARN` needs a look. `--all` lists every item.
 
 ```powershell
 python harness\scripts\document_measures.py "source\<report>.pbix"

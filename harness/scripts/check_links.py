@@ -14,7 +14,7 @@
   P3  pages without anything on them
   P4  two visuals on a page that show the same thing
   P5  visuals with "Show items with no data": slow, and full of empty rows
-R = LỖI, S and U = NHẮC. Nothing is changed or deleted.
+R = ERROR, S and U = WARN. Nothing is changed or deleted.
 
 Usage: python harness/scripts/check_links.py <report.pbix | Name.Report> [--model <model>] [--all]
 --model: a .SemanticModel folder, a .pbix or a semantic_model.json. Default: the model of the report itself.
@@ -35,20 +35,20 @@ from report_parts import Bookmark, Ref, ReportParts, VisualPart, field_refs, lit
 from tmdl import Names, model_folder, model_names, names_in, read_folder  # noqa: E402
 
 MESSAGES = {
-    "R1": "đang dùng bảng, cột hoặc measure không có trong model",
-    "R2": "nút, tooltip hoặc drillthrough dẫn tới trang, bookmark không còn",
-    "R3": "bookmark đang được nút dùng nhưng trang hoặc visual của nó không còn",
-    "S1": "phần sót lại nhắc tới trường không còn (định dạng cũ, bộ lọc trống), không gây lỗi",
-    "S2": "phần sót lại nhắc tới trang, visual, trường không còn (bookmark, tương tác, nhóm, thứ tự trang)",
-    "U1": "custom visual không trang nào dùng",
-    "U2": "visual đang ẩn mà không bookmark nào bật lại",
-    "U3": "visual còn giữ định dạng của trường đã bỏ",
-    "U4": "ảnh không nơi nào dùng",
-    "P1": "trang chú giải hoặc trang xem chi tiết chưa ẩn khỏi thanh trang",
-    "P2": "báo cáo mở ra ở một trang đang ẩn",
-    "P3": "trang trống",
-    "P4": "hai visual trên cùng trang hiện cùng một nội dung",
-    "P5": "visual bật Show items with no data nên chậm và có nhiều dòng trống",
+    "R1": "uses a table, column or measure that is not in the model",
+    "R2": "a button, tooltip or drillthrough leads to a page or bookmark that is gone",
+    "R3": "a button uses this bookmark, but its page or visuals are gone",
+    "S1": "leftovers that name a field that is gone (old formatting, empty filters); they cause no error",
+    "S2": "leftovers that name a page, visual or field that is gone (bookmarks, interactions, groups, page order)",
+    "U1": "custom visual that no page uses",
+    "U2": "hidden visual that no bookmark shows again",
+    "U3": "visual that keeps the formatting of a removed field",
+    "U4": "picture that nothing uses",
+    "P1": "tooltip or drillthrough page that is not hidden from the page tabs",
+    "P2": "the report opens on a hidden page",
+    "P3": "empty page",
+    "P4": "two visuals on one page show the same content",
+    "P5": "visual with Show items with no data switched on: slow, with many empty rows",
 }
 # Properties of a button or tooltip that hold the id of a page.
 PAGE_LINKS = {"visualLink": ("navigationSection", "drillthroughSection"), "visualTooltip": ("section",)}
@@ -60,16 +60,16 @@ def missing(ref: Ref, names: Names, own: Set) -> str:
     if ref.kind == "Measure" and (ref.table.lower(), ref.name.lower()) in own:
         return ""
     if table is None:
-        return f"{ref}: không có bảng này"
+        return f"{ref}: there is no such table"
     if ref.kind == "Measure":
         if name in table.measures:
             return ""
         elsewhere = [t.name for t in names.values() if name in t.measures]
-        return f"{ref}: measure nằm ở bảng {elsewhere[0]}" if elsewhere else f"{ref}: không có measure này"
+        return f"{ref}: the measure is in table {elsewhere[0]}" if elsewhere else f"{ref}: there is no such measure"
     if ref.kind == "Hierarchy":
         # Date hierarchies that Power BI makes itself have the name of another table or are not listed.
-        return "" if table.hierarchies is None or name in table.hierarchies else f"{ref}: không có hierarchy này"
-    return "" if name in table.columns else f"{ref}: không có cột này"
+        return "" if table.hierarchies is None or name in table.hierarchies else f"{ref}: there is no such hierarchy"
+    return "" if name in table.columns else f"{ref}: there is no such column"
 
 
 def selector_fields(selector: Any) -> Iterator[str]:
@@ -128,10 +128,10 @@ def check_links(parts: ReportParts, names: Optional[Names]) -> List[Finding]:
                     found[code][f"{problem} ({place})"] = None
 
     for page, filters in parts.page_filters.items():
-        place = f"{parts.pages[page]} / bộ lọc trang" if page else "bộ lọc báo cáo"
+        place = f"{parts.pages[page]} / page filters" if page else "report filters"
         fields("R1", place, [f for f in filters if filter_active(f)])
         fields("S1", place, [f for f in filters if not filter_active(f)])
-        fields("R1", place.replace("bộ lọc", "định dạng"), parts.page_objects.get(page, {}))
+        fields("R1", place.replace("filters", "formatting"), parts.page_objects.get(page, {}))
 
     used_bookmarks: Set[str] = set()
     for visual in parts.visuals:
@@ -146,7 +146,7 @@ def check_links(parts: ReportParts, names: Optional[Names]) -> List[Finding]:
             for prop in props:
                 target = literal_text(values.get(prop))
                 if target and target not in parts.pages:
-                    found["R2"][f"{place}: trang {target}"] = None
+                    found["R2"][f"{place}: page {target}"] = None
         link = properties(visual.containers, "visualLink")
         target = literal_text(link.get("bookmark"))
         if target and literal_text(link.get("type")) in (None, "Bookmark"):
@@ -156,29 +156,29 @@ def check_links(parts: ReportParts, names: Optional[Names]) -> List[Finding]:
         if visual.type == "bookmarkNavigator":
             chosen = literal_text(properties(visual.objects, "bookmarks").get("bookmarkGroup"))
             if chosen and chosen not in bookmark_groups:
-                found["R2"][f"{place}: nhóm bookmark {chosen}"] = None
+                found["R2"][f"{place}: bookmark group {chosen}"] = None
             used_bookmarks |= {b.id for b in parts.bookmarks if not chosen or b.group == chosen}
         if visual.group and visual.group not in ids:
-            found["S2"][f"{place}: nhóm {visual.group}"] = None
+            found["S2"][f"{place}: group {visual.group}"] = None
 
     for bookmark in parts.bookmarks:
         options, state = bookmark.options, bookmark.state
         problems = []
         page = state.get("activeSection")
         if page and page not in parts.pages and not options.get("suppressActiveSection"):
-            problems.append("trang nó mở không còn")
+            problems.append("the page it opens is gone")
         targets = options.get("targetVisualNames") or []
         if options.get("applyOnlyToTargetVisuals") and targets and not ids & set(targets):
-            problems.append("mọi visual nó đổi đều không còn")
+            problems.append("all visuals it changes are gone")
         elif page and page not in parts.pages and not problems:
-            problems.append("trang lưu trong bookmark không còn")
+            problems.append("the page saved in the bookmark is gone")
         gone = {v for s in state.get("sections", {}).values() for v in s.get("visualContainers", {})} | set(targets)
         label = f"bookmark {bookmark.name}"
         if problems:
             code = "R3" if bookmark.id in used_bookmarks else "S2"
             found[code][f"{label}: {'; '.join(problems)}"] = None
         elif gone - ids:
-            found["S2"][f"{label}: {len(gone - ids)} visual không còn"] = None
+            found["S2"][f"{label}: {len(gone - ids)} visuals are gone"] = None
         if names is not None:
             lost = {str(r) for r in field_refs(state) if missing(r, names, parts.own_measures)}
             if lost:
@@ -186,9 +186,9 @@ def check_links(parts: ReportParts, names: Optional[Names]) -> List[Finding]:
     for page, pairs in parts.interactions.items():
         old_pairs = sum(1 for pair in pairs if not set(pair) <= ids)
         if old_pairs:
-            found["S2"][f"{parts.pages[page]}: {old_pairs} tương tác với visual không còn"] = None
+            found["S2"][f"{parts.pages[page]}: {old_pairs} interactions with visuals that are gone"] = None
     for page in parts.missing_order:
-        found["S2"][f"thứ tự trang: {page}"] = None
+        found["S2"][f"page order: {page}"] = None
 
     types = {v.type for v in parts.visuals}
     found["U1"].update(dict.fromkeys(sorted(parts.custom_visuals - types)))
@@ -223,7 +223,7 @@ def check_pages(parts: ReportParts, found: Dict[str, Dict[str, None]]) -> None:
         active = [f.get("filter") for f in visual.filters if filter_active(f)]
         key = json.dumps([visual.page, visual.type, sorted(visual.fields), active], sort_keys=True)
         if key in seen:
-            found["P4"][f"{parts.place(seen[key])} và {visual.id[:8]}"] = None
+            found["P4"][f"{parts.place(seen[key])} and {visual.id[:8]}"] = None
         seen.setdefault(key, visual)
 
 
@@ -251,16 +251,16 @@ def main() -> int:
     try:
         parts, names = load_parts(args.report), load_names(args.report, args.model)
     except (OSError, ValueError, KeyError) as error:
-        print(f"Không đọc được {args.report}: {error}", file=sys.stderr)
+        print(f"Could not read {args.report}: {error}", file=sys.stderr)
         return 2
     findings = check_links(parts, names)
-    print(f"[{args.report.name}] {len(parts.pages)} trang, {len(parts.visuals)} visual, {len(parts.bookmarks)} bookmark")
+    print(f"[{args.report.name}] {len(parts.pages)} pages, {len(parts.visuals)} visuals, {len(parts.bookmarks)} bookmarks")
     if names is None:
-        print("  Bỏ qua phần trường: không thấy model (thêm --model)")
+        print("  Fields skipped: model not found (add --model)")
     for finding in findings:
         print_finding(finding, args.all)
     errors = sum(len(f[3]) for f in findings if f[0] == ERROR)
-    print(f"Tổng: {errors} liên kết hỏng" + ("" if findings else ", không có phần thừa"))
+    print(f"Total: {errors} broken links" + ("" if findings else ", nothing unused"))
     return 1 if errors else 0
 
 

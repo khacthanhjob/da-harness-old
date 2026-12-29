@@ -30,10 +30,10 @@ class ConfigTest(unittest.TestCase):
     def test_found_from_subfolder(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()
-            (root / "harness.json").write_text('{"reportName": "Kho"}', encoding="utf-8")
+            (root / "harness.json").write_text('{"reportName": "Store"}', encoding="utf-8")
             (root / "a" / "b").mkdir(parents=True)
             config = load_config(root / "a" / "b")
-            self.assertEqual((config["reportName"], config.output_dir), ("Kho", root / "output"))
+            self.assertEqual((config["reportName"], config.output_dir), ("Store", root / "output"))
 
     def test_unknown_setting_is_rejected(self):
         with self.assertRaises(ConfigError):
@@ -116,9 +116,9 @@ class InstallTest(unittest.TestCase):
             target = Path(tmp)
             (target / ".mcp.json").write_text('{"mcpServers": {"other": {"command": "x"}}}')
             (target / "CLAUDE.md").write_text("mine")
-            install(target, "Kho")
+            install(target, "Store")
             self.assertTrue((target / "harness/scripts/project_config.py").is_file())
-            self.assertEqual(load_config(target)["reportName"], "Kho")
+            self.assertEqual(load_config(target)["reportName"], "Store")
             servers = json.loads((target / ".mcp.json").read_text())["mcpServers"]
             self.assertEqual(set(servers), {"other", "powerbi-modeling-mcp"})
 
@@ -127,7 +127,7 @@ class InstallTest(unittest.TestCase):
 
             (target / "harness.json").write_text('{"reportName": "Changed"}')
             (target / "harness/design/mine.json").write_text("{}")
-            install(target, "Kho")
+            install(target, "Store")
             self.assertEqual(load_config(target)["reportName"], "Changed")
             self.assertEqual(json.loads((target / ".claude/settings.json").read_text()), settings)
             self.assertEqual((target / "CLAUDE.md").read_text(), "mine")

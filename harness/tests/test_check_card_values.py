@@ -12,9 +12,9 @@ GREEN, RED = "#1E7B34", "#C62828"
 
 
 def codes(main, compared, change, color=None, **settings):
-    row = CardRow("Trang", "A", "Compare", "Label", {"Color"} if color else set(), in_title=True)
+    row = CardRow("Page", "A", "Compare", "Label", {"Color"} if color else set(), in_title=True)
     values = {"A": main, "Compare": compared, "Label": change, "Color": color}
-    return [code for _, code, _, _ in check_rows([row], {"kỳ": values}, ProjectConfig(settings))]
+    return [code for _, code, _, _ in check_rows([row], {"period": values}, ProjectConfig(settings))]
 
 
 class CardValuesTest(unittest.TestCase):
@@ -35,7 +35,7 @@ class CardValuesTest(unittest.TestCase):
         self.assertEqual(codes(120, "PY: 100", "20% ▲", GREEN), [])
         self.assertEqual(codes(80, 100, "20% ▼"), [])  # without a minus sign
         self.assertEqual(codes(80, "PY: 100", "-20 ▼"), [])
-        self.assertEqual(codes(80, "Mục tiêu: 100", "80%"), [])
+        self.assertEqual(codes(80, "Target: 100", "80%"), [])
         self.assertEqual(codes(0.22, "PY: 20.0%", "2.0 điểm % ▲"), [])
         self.assertEqual(codes(120, "PY: –", "–"), [])
         self.assertEqual(codes(None, "PY: 100", "-100% ▼"), [])
@@ -56,7 +56,7 @@ class CardValuesTest(unittest.TestCase):
 
         def found(main, compared, change, format_string):
             values = {"A": main, "PY": compared, "Change": change, "Change" + FORMAT: format_string}
-            return [f[1] for f in check_rows([CardRow("Trang", "A", "PY", "Change", set())], {"kỳ": values})]
+            return [f[1] for f in check_rows([CardRow("Page", "A", "PY", "Change", set())], {"period": values})]
 
         self.assertEqual(rate_shown(-20, text("20.0%"))[2:], ("percent", -1))
         self.assertIsNone(rate_shown(20, text(">999%")))
@@ -68,16 +68,16 @@ class CardValuesTest(unittest.TestCase):
         self.assertEqual(found(80, None, None, None), [])
 
     def test_up_and_down_need_different_colors(self):
-        row = CardRow("Trang", "A", "PY", "Label", {"Color"})
-        results = {"một": {"A": 120, "PY": 100, "Label": "20% ▲", "Color": "#111111"},
-                   "hai": {"A": 80, "PY": 100, "Label": "-20% ▼", "Color": "#111111"}}
+        row = CardRow("Page", "A", "PY", "Label", {"Color"})
+        results = {"one": {"A": 120, "PY": 100, "Label": "20% ▲", "Color": "#111111"},
+                   "two": {"A": 80, "PY": 100, "Label": "-20% ▼", "Color": "#111111"}}
         self.assertEqual([f[1] for f in check_rows([row], results)], ["K7"])
 
     def test_two_periods_with_the_same_value(self):
-        rows = [CardRow("Trang", "A", name, "Label", set(), in_title=True) for name in ("PM", "PY")]
+        rows = [CardRow("Page", "A", name, "Label", set(), in_title=True) for name in ("PM", "PY")]
         values = {"A": 120, "PM": "PM: 100", "PY": "PY: 100", "Label": "20% ▲"}
-        self.assertEqual([f[1] for f in check_rows(rows, {"kỳ": values})], ["K9"])
-        self.assertEqual(check_rows(rows, {"kỳ": {**values, "PY": "PY: 100.4"}}), [])
+        self.assertEqual([f[1] for f in check_rows(rows, {"period": values})], ["K9"])
+        self.assertEqual(check_rows(rows, {"period": {**values, "PY": "PY: 100.4"}}), [])
 
     def test_date_ranges(self):
         ranges = list(date_ranges(date(2024, 1, 31)).values())

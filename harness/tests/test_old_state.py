@@ -77,8 +77,8 @@ class OldStateTest(unittest.TestCase):
         self.table.write_text(text, encoding="utf-8")
         found = self.changes_since("HEAD")
         self.assertEqual(len(found), 2)  # not Measure A: only its lineageTag is new
-        self.assertIn("đổi vị trí", found[0])
-        self.assertIn("thêm trường Table A.Measure B", found[0])
+        self.assertIn("new position", found[0])
+        self.assertIn("added field Table A.Measure B", found[0])
         self.assertEqual(found[1], "~ measure Table A[Measure B]")
 
 

@@ -93,7 +93,7 @@ class PlanTest(unittest.TestCase):
                 self.assertTrue(all("main" not in names for c in plan["cards"] for names in c["periods"]))
 
     def test_origin_label(self):
-        self.assertEqual(parse_origin("# Metric B=Chỉ số B"), ("# Metric B", "Chỉ số B"))
+        self.assertEqual(parse_origin("# Metric B=Label B"), ("# Metric B", "Label B"))
         self.assertEqual(parse_origin("# Metric B"), ("# Metric B", "Metric B"))
 
 
@@ -104,10 +104,10 @@ class CardTest(unittest.TestCase):
         self.report = Path(folder.name)
         page = self.report / "definition/pages/p/page.json"
         page.parent.mkdir(parents=True)
-        page.write_text(json.dumps({"displayName": "Kho", "width": 1000, "height": 700}), encoding="utf-8")
+        page.write_text(json.dumps({"displayName": "Store", "width": 1000, "height": 700}), encoding="utf-8")
 
-    def add(self, model, page="kho", **place):
-        return add_card(self.report, page, make_plan(model), ["Chỉ số A", "Chỉ số B"], place)
+    def add(self, model, page="store", **place):
+        return add_card(self.report, page, make_plan(model), ["Label A", "Label B"], place)
 
     def test_needs_the_measures_and_the_page(self):
         model = new_model()
@@ -115,7 +115,14 @@ class CardTest(unittest.TestCase):
             self.add(model)
         model["measures"] += make_plan(model)["measures"]
         with self.assertRaises(ValueError):
-            self.add(model, page="Khác")
+            self.add(model, page="Other")
+
+    def test_alt_text_follows_the_report_language(self):
+        for language, start in (("vi", "Thẻ chỉ số: Label A"), ("en", "Metric card: Label A"), (None, "Metric card: Label A")):
+            model = new_model()
+            model["measures"] += make_plan(model)["measures"]
+            path = add_card(self.report, "store", make_plan(model), ["Label A", "Label B"], {}, language=language)
+            self.assertIn(start, path.read_text(encoding="utf-8"))
 
     def test_card_uses_every_needed_measure_and_keeps_its_place(self):
         model = new_model()
@@ -136,7 +143,7 @@ class CardTest(unittest.TestCase):
 
         def card(subs=None, **place):
             with contextlib.redirect_stdout(io.StringIO()):
-                path = add_card(self.report, "kho", make_plan(model), ["Chỉ số A", "Chỉ số B"], place, subs)
+                path = add_card(self.report, "store", make_plan(model), ["Label A", "Label B"], place, subs)
             data = json.loads(path.read_text(encoding="utf-8"))
             return sub_position(data["visual"]["objects"]), data["position"]["height"], data["visual"]["objects"]
 
@@ -160,28 +167,28 @@ class CardTest(unittest.TestCase):
 
     def test_a_card_with_sub_measures_on_the_right_has_little_empty_space(self):
         page = self.report / "definition/pages/p/page.json"
-        page.write_text(json.dumps({"displayName": "Kho", "width": 1920, "height": 700}), encoding="utf-8")
+        page.write_text(json.dumps({"displayName": "Store", "width": 1920, "height": 700}), encoding="utf-8")
         model = new_model()
         model["measures"] += make_plan(model)["measures"]
 
         def tile(labels, **place):
-            path = add_card(self.report, "kho", make_plan(model), labels, place, "right")
+            path = add_card(self.report, "store", make_plan(model), labels, place, "right")
             data = json.loads(path.read_text(encoding="utf-8"))
             mains = [p["queryRef"] for p in data["visual"]["query"]["queryState"]["Data"]["projections"]]
             path.unlink()
             return tile_of(data["visual"]["objects"], mains, data["position"]["width"], data["position"]["height"], labels)
 
         row = CONFIG["cardRowWidth"]
-        short = tile(["Chỉ số A", "Chỉ số B"])
+        short = tile(["Label A", "Label B"])
         self.assertLess(short.width, 700)  # not half of the page
         self.assertEqual((side_problem(short, row), side_waste(short, row)), ("", ""))
-        long = tile(["Chỉ số A có tên rất dài ở đây", "Chỉ số B"])
+        long = tile(["Label A with a very long name here", "Label B"])
         self.assertGreater(long.width, short.width)
         self.assertGreater(long.share, short.share)
         self.assertEqual(side_problem(long, row), "")
-        wide = tile(["Chỉ số A", "Chỉ số B"], width=1872)
+        wide = tile(["Label A", "Label B"], width=1872)
         self.assertLess(wide.share, short.share)  # the main number takes no more than it needs
-        self.assertIn("nội dung chỉ cần", side_waste(wide, row))
+        self.assertIn("the content only needs", side_waste(wide, row))
 
     def test_least_empty_space_first(self):
         def way(count, room=1872, *asked):
@@ -199,7 +206,7 @@ class CardTest(unittest.TestCase):
     def test_four_tiles_stand_in_two_equal_lines(self):
         names = ["Metric A", "Metric B", "Metric C", "Metric D"]
         page = self.report / "definition/pages/p/page.json"
-        page.write_text(json.dumps({"displayName": "Kho", "width": 1920, "height": 700}), encoding="utf-8")
+        page.write_text(json.dumps({"displayName": "Store", "width": 1920, "height": 700}), encoding="utf-8")
         model = {"tables": [], "columns": [],
                  "measures": [{"name": n, "tableName": "KPI", "expression": "1"} for n in [*names, "Last"]]}
 
@@ -210,7 +217,7 @@ class CardTest(unittest.TestCase):
 
         def card(subs=None, lines=None, **place):
             with contextlib.redirect_stdout(io.StringIO()):
-                path = add_card(self.report, "kho", plan(), names, place, subs, lines=lines)
+                path = add_card(self.report, "store", plan(), names, place, subs, lines=lines)
             data = json.loads(path.read_text(encoding="utf-8"))
             objects, position = data["visual"]["objects"], data["position"]
             mains = [p["queryRef"] for p in data["visual"]["query"]["queryState"]["Data"]["projections"]]
@@ -224,7 +231,7 @@ class CardTest(unittest.TestCase):
         self.assertEqual(card()[:3], (subs, grid, position))  # stays as it is
         subs, grid, position, _, problem = card("below", 1)
         self.assertEqual((subs, grid, position["width"], position["height"]), ("below", (4, 1), 1872, 140))
-        self.assertIn("2 hàng đều nhau", problem)
+        self.assertIn("2 equal rows", problem)
         self.assertEqual(card()[:2], ("below", (4, 1)))
         self.assertEqual(card("right")[:2], (RIGHT, (2, 2)))
         self.assertEqual(card(width=900)[:2], ("below", (2, 2)))
@@ -232,11 +239,11 @@ class CardTest(unittest.TestCase):
 
     def test_lines_have_the_same_number_of_tiles(self):
         with self.assertRaises(ValueError):
-            add_card(self.report, "kho", {"cards": [{}] * 5, "measures": []}, [], {}, lines=2)
+            add_card(self.report, "store", {"cards": [{}] * 5, "measures": []}, [], {}, lines=2)
         def value(text):
             return {"expr": {"Literal": {"Value": text}}}
         objects = {"layout": [{"properties": {"orientation": value("0D"), "columnCount": value("3L")}}]}
-        self.assertIn("không đều", group_problem(objects, list("abcde"), 1872, [], 390))
+        self.assertIn("uneven", group_problem(objects, list("abcde"), 1872, [], 390))
         self.assertEqual(group_problem(objects, list("abcdef"), 1872, [], 390), "")
         del objects["layout"][0]["properties"]["orientation"]
         self.assertEqual(group_problem(objects, list("abcde"), 1872, [], 390), "")  # one line that scrolls
@@ -248,7 +255,7 @@ class CardTest(unittest.TestCase):
             config = ProjectConfig({"style": style, "language": "en", "cardPeriods": ["PY", "YoY Full"]})
             plan = make_plan(model, config)
             model["measures"] += [{**m, "action": "skip"} for m in plan["measures"]]
-            add_card(self.report, "kho", make_plan(model, config), ["Chỉ số A", "Chỉ số B"], {})
+            add_card(self.report, "store", make_plan(model, config), ["Label A", "Label B"], {})
             refs = load_refs(self.report)
             self.assertEqual(len(refs.card_rows), 4)
             # The period is alone on the left; the compared value and its change stand next to each other.

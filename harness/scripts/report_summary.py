@@ -42,17 +42,17 @@ def line_of(visual: VisualPart, parts: ReportParts) -> str:
     if visual.fields:
         words.append("; ".join(visual.fields))
     if visual.group:
-        words.append(f"(nhóm {visual.group[:8]})")
+        words.append(f"(group {visual.group[:8]})")
     if visual.hidden:
-        words.append("(đang ẩn)")
+        words.append("(hidden)")
     filters = filter_text(visual.filters)
     if filters:
-        words.append(f"(lọc: {filters})")
+        words.append(f"(filters: {filters})")
     for kind, names in PAGE_LINKS.items():
         for name in names:
             target = literal_text(properties(visual.containers, kind).get(name))
             if target:
-                words.append(f"(tới trang {parts.pages.get(target, target)})")
+                words.append(f"(to page {parts.pages.get(target, target)})")
     bookmark = literal_text(properties(visual.containers, "visualLink").get("bookmark"))
     if bookmark:
         words.append(f"(bookmark {next((b.name for b in parts.bookmarks if b.id == bookmark), bookmark)})")
@@ -66,18 +66,18 @@ def uses(node: Any, text: str) -> bool:
 def summary(parts: ReportParts, page: str = "", field: str = "") -> List[str]:
     pages = {k: n for k, n in parts.pages.items() if not page or n.casefold() == page.casefold()}
     if not pages:
-        raise ValueError(f'không có trang "{page}". Các trang: {", ".join(parts.pages.values())}')
+        raise ValueError(f'there is no page "{page}". Pages: {", ".join(parts.pages.values())}')
     lines = []
     whole = parts.page_filters.get("", [])
     if filter_text(whole) and (not field or uses(whole, field)):
-        lines.append(f"Lọc cả báo cáo: {filter_text(whole)}")
+        lines.append(f"Report filters: {filter_text(whole)}")
     for key, name in pages.items():
         visuals = [v for v in parts.visuals if v.page == key and (not field or uses(used_and_left(v)[0], field))]
         filters = parts.page_filters.get(key, [])
         shown = filter_text(filters) if not field or uses([f for f in filters if filter_active(f)], field) else ""
         if field and not visuals and not shown:
             continue
-        lines.append(f"\n## {name} ({len(visuals)} visual)" + (f"  lọc trang: {shown}" if shown else ""))
+        lines.append(f"\n## {name} ({len(visuals)} visuals)" + (f"  page filters: {shown}" if shown else ""))
         lines += [f"  {line_of(v, parts)}" for v in sorted(visuals, key=lambda v: (v.box[1], v.box[0]))]
     if parts.bookmarks and not field:
         lines.append(f"\nBookmark: {', '.join(b.name for b in parts.bookmarks)}")
@@ -98,12 +98,12 @@ def used_in_model(model: Path, field: str) -> List[str]:
         for line in scan(text)[0]:
             value = text[line.start:line.end].strip()
             if line.kind == "sortByColumn" and field.casefold() in value.casefold():
-                found.append(f"thứ tự sắp xếp trong bảng {line.table}: {value}")
+                found.append(f"sort order in table {line.table}: {value}")
             if line.kind in ("fromColumn", "toColumn"):
                 ends.append(value)
                 if len(ends) == 2:
                     if any(field.casefold() in end.casefold() for end in ends):
-                        found.append(f"quan hệ {ends[0]} - {ends[1]}")
+                        found.append(f"relationship {ends[0]} - {ends[1]}")
                     ends = []
     return list(dict.fromkeys(found))
 
@@ -162,7 +162,7 @@ def main() -> int:
             lines = summary(parts[-1], args.page, args.field)
             if len(args.reports) > 1:
                 print(f"\n# {report.name}")
-            print("\n".join(lines).strip() or f"Không có gì dùng {args.field}")
+            print("\n".join(lines).strip() or f"Nothing uses {args.field}")
         model = model_folder(args.reports[0]) if args.field and args.reports[0].is_dir() else None
         for index, line in enumerate(used_in_model(model, args.field) if model else []):
             print(("\n## Trong model\n" if not index else "") + f"  {line}")
@@ -170,12 +170,12 @@ def main() -> int:
             report = args.reports[0]
             model = model_folder(report)
             if not model:
-                raise ValueError("không thấy thư mục .SemanticModel của báo cáo")
+                raise ValueError("the .SemanticModel folder of the report was not found")
             found = unused_columns(parts, model)
             print("\n".join(f"  {name}" for name in found))
-            print(f"{len(found)} cột có vẻ không dùng. Báo cáo khác dùng chung model hoặc bước Power Query có thể vẫn cần.")
+            print(f"{len(found)} columns seem unused. Other reports on the same model or Power Query steps may still need them.")
     except (OSError, ValueError, KeyError) as error:
-        print(f"Không đọc được {report}: {error}", file=sys.stderr)
+        print(f"Could not read {report}: {error}", file=sys.stderr)
         return 2
     return 0
 

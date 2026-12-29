@@ -76,13 +76,13 @@ def finish(report: Path, draft: Path, tool: str, config: ProjectConfig, apply: b
     report = report.resolve()
     files = changed_files(report, draft)
     if not files:
-        print("Không có gì thay đổi.")
+        print("Nothing changed.")
         return 0
     try:
         found: List[str] = changes(report, draft)
         links = broken_links(draft) - broken_links(report)
     except (ValueError, KeyError) as error:
-        raise ValueError(f"kết quả không đọc được nữa, chưa ghi gì: {error}") from error
+        raise ValueError(f"the result cannot be read any more, nothing written: {error}") from error
     print_changes(found)
     print(f"  ({len(files)} file)")
     problems = new_problems(problems_of(report)[0], problems_of(draft)[0])
@@ -90,10 +90,10 @@ def finish(report: Path, draft: Path, tool: str, config: ProjectConfig, apply: b
         print(f"  {ERROR} {code} {item}")
     print_problems(problems, False)
     if (links or any(p.level == ERROR for p in problems)) and not force:
-        print("Thay đổi này làm hỏng báo cáo nên chưa ghi gì.", file=sys.stderr)
+        print("This change breaks the report, so nothing was written.", file=sys.stderr)
         return 1
     if not apply:
-        print("Mới xem trước, chưa ghi gì. Thêm --apply để ghi.")
+        print("Preview only, nothing written. Add --apply to write.")
         return 0
     if config["autoReload"] and has_unsaved(report):
         print(UNSAVED, file=sys.stderr)
@@ -105,7 +105,7 @@ def finish(report: Path, draft: Path, tool: str, config: ProjectConfig, apply: b
             drop_empty(path.parent)
         else:
             backup.write(path, content)
-    print(f"Đã ghi {len(files)} file.\n{backup.message()}")
+    print(f"Written: {len(files)} files.\n{backup.message()}")
     if config["autoReload"]:
         print(apply_changes(report, model=any(not p.is_relative_to(report) for p in files))[1])
     return 0

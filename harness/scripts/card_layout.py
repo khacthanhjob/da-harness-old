@@ -16,7 +16,7 @@ CARD_MARGINS = 20  # top and bottom margin of a tile
 CARD_SIDES = 28  # left and right margin of a tile
 CARD_SIDE_HEIGHT = 76  # the main value with its name and nothing below
 TILE_GAP = 12
-# Room for "1,234.5 tỷ" and for the name above it. Widths of a character are shares of the font size.
+# Room for "1,234.5bn" and for the name above it. Widths of a character are shares of the font size.
 VALUE_LENGTH, DIGIT, LETTER, CALLOUT_MARGIN = 10, 0.41, 0.5, 36
 VALUE_FONT, LABEL_FONT = 24, 12  # pt, when nothing else is set
 POWER_BI_SHARE = 50
@@ -90,15 +90,15 @@ def side_problem(tile: Tile, row_width: float) -> str:
     """Why sub-measures on the right would be cut off; "" if they fit."""
     least = side_width(tile.callout, row_width)
     if tile.width < least:
-        return f"mỗi ô rộng {tile.width:.0f} px, cần ít nhất {least:.0f} px"
+        return f"each tile is {tile.width:.0f} px wide and needs at least {least:.0f} px"
     inner = tile.width - CARD_SIDES
-    for name, room, need in (("dòng phụ", inner * (1 - tile.share / 100), row_width),
-                             ("số chính", inner * tile.share / 100, tile.callout)):
+    for name, room, need in (("the row text", inner * (1 - tile.share / 100), row_width),
+                             ("the main number", inner * tile.share / 100, tile.callout)):
         if room < need - 1:
-            return f"{name} chỉ có {room:.0f} px, cần {need:.0f} px"
+            return f"{name} only has {room:.0f} px and needs {need:.0f} px"
     needed = CARD_MARGINS + CARD_ROW_HEIGHT * tile.rows
     if tile.height < needed:
-        return f"mỗi ô cao {tile.height:.0f} px, cần ít nhất {needed} px cho {tile.rows} dòng phụ"
+        return f"each tile is {tile.height:.0f} px high and needs at least {needed} px for {tile.rows} rows"
     return ""
 
 
@@ -106,9 +106,9 @@ def side_waste(tile: Tile, row_width: float) -> str:
     """Why a tile with its sub-measures on the right is mostly empty; "" if it is not."""
     need = side_width(tile.callout, row_width)
     if tile.width > LOOSE * need:
-        return f"mỗi ô rộng {tile.width:.0f} px, nội dung chỉ cần khoảng {need:.0f} px"
+        return f"each tile is {tile.width:.0f} px wide, the content only needs about {need:.0f} px"
     if tile.share > LOOSE * fitted(tile).share:
-        return f"số chính chiếm {tile.share:.0f}% ô, chỉ cần {fitted(tile).share}%"
+        return f"the main number takes {tile.share:.0f}% of the tile and only needs {fitted(tile).share}%"
     return ""
 
 
@@ -138,12 +138,12 @@ def group_problem(objects: Dict[str, Any], mains: List[str], room: float, labels
     orientation = float(plain(objects, "layout", "orientation") or HORIZONTAL)
     if orientation == GRID:
         lines = ceil(count / columns)
-        return f"{count} ô chia {lines} hàng không đều, nên thêm hoặc bớt ô" if count % columns and lines > 1 else ""
+        return f"{count} tiles in {lines} rows are uneven; add or remove a tile" if count % columns and lines > 1 else ""
     if orientation != HORIZONTAL:
         return ""
     tile = tile_of(objects, mains, 0, 0, labels)
     if tile.rows and arrange(count, room, tile.callout, row_width) == (RIGHT, 2):
-        return f"{count} ô trên một hàng, nên chia 2 hàng đều nhau, mỗi hàng {count // 2} ô, chỉ số con ở bên phải (build_card.py --sub-position right)"
+        return f"{count} tiles in one row; better 2 equal rows of {count // 2} tiles with the sub-metrics on the right (build_card.py --sub-position right)"
     return ""
 
 

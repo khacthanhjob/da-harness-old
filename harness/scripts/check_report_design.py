@@ -26,13 +26,13 @@ from report_fonts import Text, literal_value, load_themes, panel_radius, theme_v
 from sync_layout import FILTER_TYPES, MIN_PAGE_WIDTH, TABLES, TITLE_ROLES, corner_parts, corner_radius  # noqa: E402
 from tab_order import rows_of  # noqa: E402
 
-ERROR, WARN = "LỖI", "NHẮC"
+ERROR, WARN = "ERROR", "WARN"
 MISALIGN_PX = 4
 PAGE_MARGIN = 24
 FONT_ROLES = {
-    "filterLabel": "Nhãn bộ lọc", "filterValue": "Giá trị bộ lọc", "chartTitle": "Tên chart",
-    "chartSubtitle": "Tên phụ của chart", "cardLabel": "Tên chỉ số trong card", "cardValue": "Số chính trong card",
-    "chartText": "Chữ trong chart", "tableText": "Chữ trong bảng", "cardText": "Chữ phụ trong card",
+    "filterLabel": "Filter label", "filterValue": "Filter value", "chartTitle": "Chart title",
+    "chartSubtitle": "Chart subtitle", "cardLabel": "Metric name in cards", "cardValue": "Main number in cards",
+    "chartText": "Text in charts", "tableText": "Text in tables", "cardText": "Small text in cards",
 }
 TOLERANCE_PX = 1
 
@@ -75,7 +75,7 @@ class Visual:
 
     @property
     def label(self) -> str:
-        return f'"{self.title}"' if self.title else f"{self.type} tại ({self.x:.0f}, {self.y:.0f})"
+        return f'"{self.title}"' if self.title else f"{self.type} at ({self.x:.0f}, {self.y:.0f})"
 
 
 @dataclass
@@ -97,7 +97,7 @@ def read_title(containers: Dict[str, Any]) -> Tuple[Optional[str], bool]:
     if text is not None:
         literal = text.get("expr", {}).get("Literal", {}).get("Value")
         # A title bound to a measure has no literal text.
-        title = "(tiêu đề động)" if literal is None else literal[1:-1].replace("''", "'").strip()
+        title = "(dynamic title)" if literal is None else literal[1:-1].replace("''", "'").strip()
     return title, show != "false"
 
 
@@ -142,7 +142,7 @@ def read_side_tile(
 def load_pbix(path: Path) -> Tuple[str, List[Page]]:
     with zipfile.ZipFile(path) as archive:
         if "Report/Layout" not in archive.namelist():
-            raise ValueError("file .pbix này dùng định dạng PBIR; hãy lưu thành .pbip rồi kiểm tra thư mục .Report")
+            raise ValueError("this .pbix file uses the PBIR format; save it as .pbip and check the .Report folder")
         layout = json.loads(archive.read("Report/Layout").decode("utf-16-le").lstrip("\ufeff"))
         theme = json.loads(layout.get("config", "{}")).get("themeCollection", {})
         themes = load_themes(theme, archive.namelist(), archive.read)
@@ -187,7 +187,7 @@ def load_pbir(folder: Path) -> Tuple[str, List[Page]]:
 
     definition = folder / "definition"
     if not (definition / "pages").is_dir():
-        raise ValueError("không tìm thấy definition/pages; thư mục .Report phải ở định dạng PBIR")
+        raise ValueError("definition/pages not found; the .Report folder must be in PBIR format")
     theme = read(definition / "report.json").get("themeCollection", {}) if (definition / "report.json").is_file() else {}
     files = [str(path) for path in folder.glob("StaticResources/**/*.json")]
     themes = load_themes(theme, files, lambda name: Path(name).read_bytes())
@@ -255,56 +255,56 @@ def check_page(page: Page, config: Optional[ProjectConfig] = None) -> List[Tuple
 
     for v in charts:
         if not v.title_shown:
-            found.append((ERROR, "T1", f"{v.label}: tiêu đề đang tắt"))
+            found.append((ERROR, "T1", f"{v.label}: the title is off"))
         elif not v.title:
-            found.append((ERROR, "T1", f"{v.label}: chưa đặt tên chart"))
-        elif len(v.title.split()) < config["minTitleWords"] and v.title != "(tiêu đề động)":
-            found.append((WARN, "T2", f"{v.label}: tên quá ngắn, cần nêu chỉ số và chiều phân tích"))
+            found.append((ERROR, "T1", f"{v.label}: the chart has no title"))
+        elif len(v.title.split()) < config["minTitleWords"] and v.title != "(dynamic title)":
+            found.append((WARN, "T2", f"{v.label}: the title is too short; name the metric and the dimension"))
         if v.title and re.search(r"\b(\w+)\s+\1\b", v.title, re.IGNORECASE):
-            found.append((ERROR, "T4", f"{v.label}: lặp từ"))
+            found.append((ERROR, "T4", f"{v.label}: repeated word"))
 
-    titles = Counter(v.title.casefold() for v in charts if v.title and v.title != "(tiêu đề động)")
+    titles = Counter(v.title.casefold() for v in charts if v.title and v.title != "(dynamic title)")
     for title, count in titles.items():
         if count > 1:
-            found.append((WARN, "T3", f'"{title}": {count} chart trùng tên'))
+            found.append((WARN, "T3", f'"{title}": {count} charts with the same title'))
 
     for v in placed:
         if (v.x < -TOLERANCE_PX or v.y < -TOLERANCE_PX
                 or v.x + v.width > page.width + TOLERANCE_PX or v.y + v.height > page.height + TOLERANCE_PX):
-            found.append((ERROR, "L1", f"{v.label}: tràn ra ngoài trang"))
+            found.append((ERROR, "L1", f"{v.label}: reaches outside the page"))
 
     if page.width >= MIN_PAGE_WIDTH and abs(page.width - config["pageWidth"]) > TOLERANCE_PX:
-        found.append((ERROR, "L5", f"trang rộng {page.width:g} px, cần {config['pageWidth']:g} px"))
+        found.append((ERROR, "L5", f"the page is {page.width:g} px wide and has to be {config['pageWidth']:g} px"))
 
     for a, b in combinations([v for v in placed if v.is_chart or v.type in CARD_TYPES], 2):
         gap = gap_between(a, b)
         if gap is not None and gap < config["visualGap"] - TOLERANCE_PX:
-            found.append((ERROR, "L6", f"{a.label} và {b.label}: cách nhau {gap:.1f} px, cần ít nhất {config['visualGap']:g} px"))
+            found.append((ERROR, "L6", f"{a.label} and {b.label}: {gap:.1f} px apart, at least {config['visualGap']:g} px needed"))
 
     header = header_and_body([(v.type, v.y, v.y + v.height) for v in placed])
     if page.width >= MIN_PAGE_WIDTH and header and header[1] - header[0] < config["headerGap"] - TOLERANCE_PX:
-        found.append((ERROR, "L8", f"phần tiêu đề, bộ lọc cách nội dung {header[1] - header[0]:.0f} px, "
-                                   f"cần ít nhất {config['headerGap']:g} px"))
+        found.append((ERROR, "L8", f"title and filters are {header[1] - header[0]:.0f} px above the content, "
+                                   f"at least {config['headerGap']:g} px needed"))
 
     if page.width >= MIN_PAGE_WIDTH and header:
         found.extend(check_filter_order(page, [v for v in placed if v.filter_kind and v.y + v.height <= header[1] + 1], config))
 
     subtitles = sum(1 for v in charts if any(t.role == "chartSubtitle" for t in v.texts))
     if subtitles and not config["chartSubtitles"]:
-        found.append((ERROR, "T5", f"{subtitles} chart đang bật tên phụ (sub title)"))
+        found.append((ERROR, "T5", f"{subtitles} charts have a subtitle switched on"))
 
     radius = corner_radius(config, page.theme_radius)
     corners = sum(1 for v in page.visuals if not v.hidden and wrong_corners(v, radius)
                   and not (len(v.fields) == 1 and v.fields[0] in config.update_measures()))
     if corners:
-        found.append((ERROR, "L12", f"{corners} đối tượng có góc bo khác quy tắc"))
+        found.append((ERROR, "L12", f"{corners} objects have corners that differ from the rule"))
 
     for v in charts:
         if v.table_problem == "open":
-            found.append((WARN, "L14", f"{v.label}: có trường trải theo cột nên sẽ cuộn ngang khi dữ liệu nhiều; "
-                                       "nên chuyển trường đó sang hàng"))
+            found.append((WARN, "L14", f"{v.label}: a field is spread over columns, so it scrolls sideways once there is more data; "
+                                       "move that field to the rows"))
         elif v.table_problem:
-            found.append((ERROR, "L14", f"{v.label}: các cột rộng hơn khung nên phải cuộn ngang"))
+            found.append((ERROR, "L14", f"{v.label}: the columns are wider than the frame, so it scrolls sideways"))
 
     for v in page.visuals:
         if v.tiles and not v.hidden and not v.grouped:
@@ -319,27 +319,27 @@ def check_page(page: Page, config: Optional[ProjectConfig] = None) -> List[Tuple
         problem = side_problem(v.side_tile, config["cardRowWidth"])
         waste = "" if problem else side_waste(v.side_tile, config["cardRowWidth"])
         if waste:
-            found.append((WARN, "L16", f"{v.label}: thừa khoảng trống, {waste}; "
-                                       "thu hẹp card, thêm ô hoặc chạy lại build_card.py"))
+            found.append((WARN, "L16", f"{v.label}: too much empty space, {waste}; "
+                                       "narrow the card, add a tile or run build_card.py again"))
         if problem:
-            found.append((ERROR, "L16", f"{v.label}: chỉ số con ở bên phải sẽ bị cắt, {problem}; "
-                                        "đặt lại ở dưới hoặc nới ô"))
+            found.append((ERROR, "L16", f"{v.label}: the sub-metrics on the right get cut off, {problem}; "
+                                        "put them below again or widen the tile"))
 
     placed_charts = [v for v in placed if v.is_chart]
     for a, b in combinations(placed_charts, 2):
         if overlaps(a, b):
-            found.append((WARN, "L2", f"{a.label} đè lên {b.label}"))
+            found.append((WARN, "L2", f"{a.label} overlaps {b.label}"))
             continue
-        for edge, name in (("x", "mép trái"), ("y", "mép trên")):
+        for edge, name in (("x", "left edges"), ("y", "top edges")):
             gap = abs(getattr(a, edge) - getattr(b, edge))
             if TOLERANCE_PX <= gap <= MISALIGN_PX:
-                found.append((WARN, "L3", f"{a.label} và {b.label}: {name} lệch {gap:.1f} px"))
+                found.append((WARN, "L3", f"{a.label} and {b.label}: {name} are {gap:.1f} px apart"))
 
     if len(charts) > max_charts:
-        found.append((WARN, "L4", f"{len(charts)} chart trên một trang (nên tối đa {max_charts})"))
+        found.append((WARN, "L4", f"{len(charts)} charts on one page (at most {max_charts} recommended)"))
     silent = sum(1 for v in charts if not v.has_alt_text)
     if silent:
-        found.append((WARN, "A1", f"{silent}/{len(charts)} chart chưa có văn bản thay thế (alt text)"))
+        found.append((WARN, "A1", f"{silent}/{len(charts)} charts have no alt text"))
     return sorted(found, key=lambda f: f[0] != ERROR)
 
 
@@ -352,25 +352,25 @@ def check_filter_order(page: Page, filters: List[Visual], config: ProjectConfig)
         row.sort(key=lambda v: v.x)
         kinds = ["date" if dates and v.filter_field.partition(".")[0].casefold() == dates else v.filter_kind for v in row]
         if kinds != sorted(kinds, key=KINDS.index):
-            return [(ERROR, "L9", "bộ lọc sai thứ tự: cần nút bấm, rồi dropdown, cuối cùng là bộ lọc ngày")]
+            return [(ERROR, "L9", "filters in the wrong order: buttons first, then dropdowns, the date filter last")]
         sets = [v for v in row if v.type == "advancedSlicerVisual"]
         if any(not v.title or not v.title_shown for v in sets):
-            return [(ERROR, "L11", "nhóm nút chưa có nhãn ở trên")]
+            return [(ERROR, "L11", "a button group has no label above it")]
         if any(b.x - a.x - a.width < 2 * config["visualGap"] - TOLERANCE_PX for a, b in zip(sets, sets[1:])):
-            return [(ERROR, "L11", f"hai nhóm nút quá sát nhau, cần ít nhất {2 * config['visualGap']:g} px")]
+            return [(ERROR, "L11", f"two button groups are too close, they need at least {2 * config['visualGap']:g} px")]
         if header["selectAllButton"] and not all(shows_all(v.filter_objects) for v in sets):
-            return [(ERROR, "L15", "nhóm nút chưa hiện là chọn hết khi không lọc")]
+            return [(ERROR, "L15", "a button group does not show everything as selected when nothing is filtered")]
         if not header["selectAllButton"] and any(
                 entry.get("selector") == SELECT_ALL for v in sets for entry in v.filter_objects.get("value", [])):
-            return [(ERROR, "L15", "nhóm nút phải bấm hai lần mới lọc được một nút; chạy lại header_rows.py")]
+            return [(ERROR, "L15", "a button group needs two clicks to filter by one button; run header_rows.py again")]
         if max(v.y for v in row) - min(v.y for v in row) > TOLERANCE_PX:
-            return [(ERROR, "L13", "các bộ lọc trong một hàng không thẳng mép trên")]
+            return [(ERROR, "L13", "the filters in a row do not share one top edge")]
         if any(v.type == "slicer" and v.title and v.title_shown for v in row):
-            return [(ERROR, "L13", "nhãn bộ lọc dùng tiêu đề của visual nên lệch với ô và thừa khoảng trống; dùng nhãn của slicer")]
+            return [(ERROR, "L13", "the filter label is the title of the visual, so it does not line up with the box and leaves empty space; use the slicer header")]
         last = row[-1]
         edge = last.x + last.width - filter_inset(last.type, last.filter_objects, insets)[1]
         if kinds[-1] == "date" and abs(edge - right) > MISALIGN_PX:
-            return [(ERROR, "L9", "bộ lọc ngày chưa nằm sát góc phải của trang")]
+            return [(ERROR, "L9", "the date filter is not at the right edge of the page")]
     return []
 
 
@@ -390,8 +390,8 @@ def split_update_lines(pages: List[Page], config: ProjectConfig) -> Tuple[List[P
     if not missing:
         return rest, []
     if not measures:
-        return rest, [(WARN, "D1", "chưa khai báo dòng cập nhật dữ liệu (updateLine trong harness.json)")]
-    return rest, [(ERROR, "D1", f"thiếu dòng cập nhật dữ liệu ở đầu trang: {', '.join(missing)}")]
+        return rest, [(WARN, "D1", "the data update line is not set up (updateLine in harness.json)")]
+    return rest, [(ERROR, "D1", f"the data update line is missing at the top of the page: {', '.join(missing)}")]
 
 
 def check_headers(pages: List[Page], config: ProjectConfig) -> List[Tuple[str, str, str]]:
@@ -409,18 +409,18 @@ def check_headers(pages: List[Page], config: ProjectConfig) -> List[Tuple[str, s
         navigation = [v for v in above if v.type == "pageNavigator"]
         filters = [v for v in above if v.type in FILTER_TYPES]
         if not titles:
-            problems.setdefault("thiếu tên trang ở hàng đầu", []).append(page.name)
+            problems.setdefault("the page title is missing in the first row", []).append(page.name)
         if len(pages) > 1 and not any(abs(v.x + v.width - page.width + margin) <= MISALIGN_PX for v in navigation):
-            problems.setdefault("thiếu thanh chọn trang ở góc phải hàng đầu", []).append(page.name)
+            problems.setdefault("the page navigation is missing at the right of the first row", []).append(page.name)
         logos = [v for v in above if v.type == "image" and v.width < page.width / 3]
         middles = [v.y + v.height / 2 for v in navigation[:1]]
         middles += [v.y + v.height / 2 - header["logoOffset"].get("y", 0) for v in logos[:1]]
         middles += [v.y + 5 + 0.5 * size * 4 / 3 for v in titles[:1] if size]
         if middles and max(middles) - min(middles) > 2:
-            problems.setdefault("logo, tên trang và thanh chọn trang không thẳng hàng", []).append(page.name)
+            problems.setdefault("logo, page title and page navigation are not on one line", []).append(page.name)
         first_row = max((v.y + v.height for v in titles[:1] + navigation), default=0)
         if any(v.y < first_row - TOLERANCE_PX for v in filters):
-            problems.setdefault("bộ lọc phải nằm ở hàng thứ hai", []).append(page.name)
+            problems.setdefault("the filters have to be in the second row", []).append(page.name)
     return [(ERROR, "L10", f"{problem}: {', '.join(names)}") for problem, names in problems.items()]
 
 
@@ -448,17 +448,17 @@ def check_consistency(pages: List[Page], config: Optional[ProjectConfig] = None)
         # The most important card may have a larger number than the others.
         if len(counts) > (2 if role == "cardValue" else 1) or (rule and set(counts) != {rule}):
             used = ", ".join(f"{size:g}pt ({count})" for size, count in sorted(counts.items()))
-            found.append((WARN, "F1", f"{FONT_ROLES[role]}: {used}" + (f"; quy định {rule:g}pt" if rule else "")))
+            found.append((WARN, "F1", f"{FONT_ROLES[role]}: {used}" + (f"; the rule is {rule:g}pt" if rule else "")))
     content_font = config["fontFamily"]
-    for is_title, name, rule in ((True, "Tiêu đề và nhãn", config["titleFontFamily"] or content_font),
-                                 (False, "Số và nội dung", content_font)):
+    for is_title, name, rule in ((True, "Titles and labels", config["titleFontFamily"] or content_font),
+                                 (False, "Numbers and content", content_font)):
         counts = fonts[is_title]
         if len(counts) > 1 or (rule and counts and set(counts) != {rule}):
             used = ", ".join(f"{font} ({count})" for font, count in counts.most_common())
-            found.append((WARN, "F3", f"{name} dùng font: {used}" + (f"; quy định {rule}" if rule else "")))
+            found.append((WARN, "F3", f"{name} use the font: {used}" + (f"; the rule is {rule}" if rule else "")))
     moved = [name for name, counts in places.items() if len(counts) > 1]
     if moved:
-        found.append((WARN, "F2", f"bộ lọc khác vị trí hoặc kích thước giữa các trang: {', '.join(moved)}"))
+        found.append((WARN, "F2", f"filters differ in place or size between pages: {', '.join(moved)}"))
     return found
 
 
@@ -474,25 +474,25 @@ def main() -> int:
         config = load_config()
         theme, pages = load_pbir(path) if path.is_dir() else load_pbix(path)
     except (OSError, ConfigError, ValueError, KeyError, zipfile.BadZipFile) as error:
-        print(f"Không đọc được báo cáo {path}: {error}", file=sys.stderr)
+        print(f"Could not read the report {path}: {error}", file=sys.stderr)
         return 2
 
     pages, update_findings = split_update_lines(pages, config)
     totals: Counter[str] = Counter()
-    print(f"Báo cáo: {path.name}\nTheme:   {theme or '(chưa gắn theme riêng)'}")
+    print(f"Report:  {path.name}\nTheme:   {theme or '(no theme of its own)'}")
     for page in pages:
         findings = check_page(page, config)
-        print(f"\n[{page.name}] {'đạt' if not findings else ''}".rstrip())
+        print(f"\n[{page.name}] {'ok' if not findings else ''}".rstrip())
         for level, code, message in findings:
             totals[level] += 1
-            print(f"  {level:<4} {code}  {message}")
+            print(f"  {level:<5} {code}  {message}")
     shared = update_findings + check_headers(pages, config) + check_consistency(pages, config)
     if shared:
-        print("\n[Giữa các trang]")
+        print("\n[Between pages]")
     for level, code, message in shared:
         totals[level] += 1
-        print(f"  {level:<4} {code}  {message}")
-    print(f"\nTổng: {totals[ERROR]} lỗi, {totals[WARN]} nhắc trên {len(pages)} trang")
+        print(f"  {level:<5} {code}  {message}")
+    print(f"\nTotal: {totals[ERROR]} errors, {totals[WARN]} warnings on {len(pages)} pages")
     return 1 if totals[ERROR] else 0
 
 

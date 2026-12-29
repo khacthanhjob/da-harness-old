@@ -25,7 +25,7 @@ from build_measure_graph import parse_dax_references  # noqa: E402
 from read_pbix import load_model  # noqa: E402
 from report_refs import CardRow, ReportRefs, load_refs  # noqa: E402
 
-ERROR, WARN = "LỖI", "NHẮC"
+ERROR, WARN = "ERROR", "WARN"
 SHOWN = 8
 
 # (level, code, message, items)
@@ -162,7 +162,7 @@ def check_card_rows(model: Dict[str, Any], report: ReportRefs) -> List[Finding]:
         display = {row.label, *row.colors} | ({value} if is_text else set())
         used = sorted(display & reach(row.main))
         if used:
-            circular[f"{row.place}: [{row.main}] dùng [{'], ['.join(used)}]"] = None
+            circular[f"{row.place}: [{row.main}] uses [{'], ['.join(used)}]"] = None
         if is_text:
             value = next((n for n in sorted(by_measure[value]) if row.main in reach(n)), None)
             if not value and row.main in by_measure[row.value]:
@@ -171,31 +171,31 @@ def check_card_rows(model: Dict[str, Any], report: ReportRefs) -> List[Finding]:
                 # An ordinary title does not depend on any main measure: then the row compares nothing.
                 others = sorted(reach(row.value) & (mains - {row.main}))
                 if others:
-                    foreign[f"{row.place}: [{row.main}], giá trị so sánh [{row.value}] lấy từ [{'], ['.join(others)}]"] = None
+                    foreign[f"{row.place}: [{row.main}], compared value [{row.value}] comes from [{'], ['.join(others)}]"] = None
                 elif not row.in_title:
-                    labels[f"{row.place}: [{row.main}], giá trị so sánh [{row.value}] không tính từ chỉ số này"] = None
+                    labels[f"{row.place}: [{row.main}], compared value [{row.value}] is not calculated from this metric"] = None
                 continue
-        where = f"{row.place}: [{row.main}] so với [{value}]"
+        where = f"{row.place}: [{row.main}] against [{value}]"
         if not {row.main, value} <= reach(row.label):
-            labels[f"{where}, nhãn [{row.label}]"] = None
+            labels[f"{where}, label [{row.label}]"] = None
             continue
         value = same_number(value)
         for color in sorted(row.colors):
             if color != value and by_function(color, row.main) and by_function(value, row.main):
                 continue
             if not {row.main, value} <= reach(color):
-                colors[f"{where}, màu [{color}]"] = None
+                colors[f"{where}, color [{color}]"] = None
         steps = {row.label, *by_measure[row.label]} - {row.main, value}
         divided = [n for n in steps if re.search(r"\bDIVIDE\s*\(", codes[n], re.IGNORECASE)]
         if divided and value != row.main and not any(value in by_measure[n] for n in divided):
-            percents[f"{where}, nhãn [{row.label}]"] = None
+            percents[f"{where}, label [{row.label}]"] = None
     return [
         (WARN, code, message, list(items)) for code, message, items in (
-            ("K1", "nhãn trên card không tính từ chỉ số chính và giá trị so sánh của dòng đó", labels),
-            ("K2", "màu của nhãn không lấy từ chênh lệch giữa hai số trên dòng đó", colors),
-            ("K3", "phần trăm thay đổi không chia cho giá trị so sánh", percents),
-            ("K4", "giá trị so sánh trên dòng phụ thuộc về chỉ số khác", foreign),
-            ("K5", "measure chính phụ thuộc ngược vào nhãn, màu hoặc chữ của dòng phụ", circular),
+            ("K1", "the label on the card is not calculated from the main metric and the compared value of its row", labels),
+            ("K2", "the color of the label does not come from the difference between the two numbers of its row", colors),
+            ("K3", "the percentage of change is not divided by the compared value", percents),
+            ("K4", "the compared value of the row belongs to another metric", foreign),
+            ("K5", "the main measure depends on the label, color or text of its rows", circular),
         ) if items
     ]
 
@@ -215,7 +215,7 @@ def check_model(model: Dict[str, Any], report: Optional[ReportRefs], today: date
             found.append((level, code, message, items))
 
     if report:
-        add(ERROR, "M1", "báo cáo trỏ tới measure không còn trong model", [
+        add(ERROR, "M1", "the report points to a measure that is no longer in the model", [
             f"{name} ({', '.join(sorted(places))})"
             for name, places in sorted(report.places.items())
             if name not in measures and name not in report.own_measures
@@ -225,17 +225,17 @@ def check_model(model: Dict[str, Any], report: Optional[ReportRefs], today: date
     for name, expression in measures.items():
         if normalized(expression):
             same[normalized(expression)].append(name)
-    add(WARN, "M2", "các measure có công thức giống hệt nhau", [" = ".join(g) for g in same.values() if len(g) > 1])
+    add(WARN, "M2", "measures with exactly the same formula", [" = ".join(g) for g in same.values() if len(g) > 1])
 
     # Dividing by a non-zero number is safe.
     division = re.compile(r"/(?!\s*(?:[1-9]|0?\.\d))")
-    add(WARN, "M3", 'dùng dấu "/" thay vì DIVIDE, có thể lỗi khi chia cho 0',
+    add(WARN, "M3", 'uses "/" instead of DIVIDE, which can fail when dividing by 0',
         [n for n, e in measures.items() if division.search(clean(e, names=False))])
 
     dead = {n: unused_variables(c) for n, c in codes.items()}
-    add(WARN, "M4", "khai báo VAR nhưng không dùng, công thức có thể thiếu điều kiện",
+    add(WARN, "M4", "a VAR that is never used; the formula may lack a condition",
         [f"{n} ({', '.join(v)})" for n, v in dead.items() if v])
-    add(WARN, "M5", "lùi 365 ngày để lấy cùng kỳ: sai khi có năm nhuận, nên dùng EDATE(ngày, -12)",
+    add(WARN, "M5", "goes back 365 days for last year: wrong in leap years, use EDATE(date, -12)",
         [n for n, c in codes.items() if re.search(r"-\s*365\b", c) and not dead[n]])
 
     yearly = [
@@ -244,25 +244,25 @@ def check_model(model: Dict[str, Any], report: Optional[ReportRefs], today: date
     ]
     cut = [n for n in yearly if RE_CUT_YEAR.search(codes[n])]
     if cut and len(cut) < len(yearly):
-        add(WARN, "M6", "cùng kỳ tính theo hai cách mà tên không phân biệt (nên tách thành YoY Full và YoY ToDate)", [
-            "cắt đến ngày tương ứng: " + ", ".join(cut),
-            "không cắt: " + ", ".join(n for n in yearly if n not in cut),
+        add(WARN, "M6", "last year is calculated in two ways that the names do not tell apart (split into YoY Full and YoY ToDate)", [
+            "up to the matching day: " + ", ".join(cut),
+            "not cut off: " + ", ".join(n for n in yearly if n not in cut),
         ])
 
     if report:
         found += check_card_rows(model, report)
-        add(WARN, "M7", "measure có vẻ không dùng (rà lại trước khi xoá)", unused_measures(model, report))
-    add(WARN, "M8", "measure chưa có mô tả", [m["name"] for m in model["measures"] if not m.get("description")])
-    add(WARN, "M9", "bảng ngày ẩn do Auto date/time sinh ra, nên tắt và dùng một bảng Date chung", [
+        add(WARN, "M7", "measures that seem unused (check before deleting)", unused_measures(model, report))
+    add(WARN, "M8", "measures without a description", [m["name"] for m in model["measures"] if not m.get("description")])
+    add(WARN, "M9", "hidden date tables made by Auto date/time; switch it off and use one shared Date table", [
         t["name"] for t in model["tables"] if t["name"].startswith(("LocalDateTable_", "DateTableTemplate_"))
     ])
-    add(WARN, "M10", "quan hệ hai chiều hoặc nhiều-nhiều, dễ làm sai tổng", [
+    add(WARN, "M10", "bidirectional or many-to-many relationships, which easily make totals wrong", [
         f"{r['fromTable']}[{r['fromColumn']}] - {r['toTable']}[{r['toColumn']}]"
         for r in model["relationships"]
         if r["crossFilteringBehavior"] == "BothDirections" or r["fromCardinality"] == r["toCardinality"] == "Many"
     ])
     if any(m.get("formatString") for m in model["measures"]):  # else this source does not tell
-        add(WARN, "M12", "measure số chưa có định dạng hiển thị", [
+        add(WARN, "M12", "number measures without a display format", [
             m["name"] for m in model["measures"]
             if not m.get("formatString") and not m.get("formatStringExpression")
             and m.get("dataType") not in ("String", "Boolean")
@@ -280,9 +280,9 @@ def check_model(model: Dict[str, Any], report: Optional[ReportRefs], today: date
             idle.append(place)
         first, second = (types.get((t.casefold(), c.casefold())) for t, c in ends)
         if first and second and first != second:
-            mixed.append(f"{place}: {first} và {second}")
-    add(WARN, "M13", "quan hệ đang tắt mà không measure nào bật bằng USERELATIONSHIP", idle)
-    add(WARN, "M14", "hai cột của quan hệ khác kiểu dữ liệu, có thể không khớp dòng", mixed)
+            mixed.append(f"{place}: {first} and {second}")
+    add(WARN, "M13", "inactive relationships that no measure switches on with USERELATIONSHIP", idle)
+    add(WARN, "M14", "the two columns of a relationship have different data types; rows may not match", mixed)
 
     ended = []
     for table in model["tables"]:
@@ -292,45 +292,45 @@ def check_model(model: Dict[str, Any], report: Optional[ReportRefs], today: date
             ends = [date(int(y), int(m), int(d)) for y, m, d in
                     re.findall(r"#date\((\d{4}),\s*(\d+),\s*(\d+)\)", partition.get("expression", ""))]
             if len(ends) > 1 and max(ends) < today:
-                ended.append(f"{table['name']}: kết thúc {max(ends):%d/%m/%Y}")
-    add(ERROR, "M11", "bảng ngày cố định đã hết hạn, dữ liệu sau ngày này không khớp được ngày", ended)
+                ended.append(f"{table['name']}: ends on {max(ends):%d/%m/%Y}")
+    add(ERROR, "M11", "a date table with a fixed end has run out; later data matches no date", ended)
     ends = {(r[f"{side}Table"].casefold(), r[f"{side}Column"].casefold()) for r in model["relationships"] for side in ("from", "to")}
     keys = [c for c in model["columns"] if (c.get("tableName", "").casefold(), c.get("name", "").casefold()) in ends]
-    add(WARN, "M19", "cột khoá là số, đang hiện và tự cộng: kéo vào báo cáo sẽ ra tổng vô nghĩa", [
+    add(WARN, "M19", "key columns that are numbers, visible and summed: in a report they give meaningless totals", [
         f"{c['tableName']}[{c['name']}]" for c in keys
         if c.get("dataType") in ("Int64", "Double", "Decimal") and not c.get("isHidden") and c.get("summarizeBy") not in (None, "None")])
-    add(WARN, "M20", "cột khoá là số lẻ (Double): giá trị gần bằng nhau có thể không khớp", [
+    add(WARN, "M20", "key columns that are floating point (Double): nearly equal values may not match", [
         f"{c['tableName']}[{c['name']}]" for c in keys if c.get("dataType") == "Double"])
-    add(WARN, "M21", "tên có dấu cách ở đầu hoặc cuối, rất dễ gõ sai trong công thức", [
+    add(WARN, "M21", "names that start or end with a space, easily mistyped in formulas", [
         f'"{x["name"]}"' for kind in ("tables", "columns", "measures") for x in model[kind] if x["name"] != x["name"].strip()])
-    add(WARN, "M22", "cột tháng dạng chữ chưa chọn cột để sắp xếp nên sẽ xếp theo bảng chữ cái", [
+    add(WARN, "M22", "month columns as text without a sort column, so they sort alphabetically", [
         f"{c['tableName']}[{c['name']}]" for c in model["columns"]
         if c.get("dataType") == "String" and c.get("sortByColumn") == "" and RE_MONTH.search(c["name"])
         and not c["tableName"].startswith(("LocalDateTable_", "DateTableTemplate_"))])
     marked = any(t.get("dataCategory") == "Time" and not t["name"].startswith(("LocalDateTable_", "DateTableTemplate_"))
                  for t in model["tables"])
     if model["tables"] and not marked:
-        add(WARN, "M23", "có công thức so sánh theo thời gian nhưng chưa bảng nào được đánh dấu là bảng ngày", [
+        add(WARN, "M23", "there are time comparison formulas, but no table is marked as the date table", [
             n for n, e in measures.items() if RE_TIME.search(clean(e, names=False))])
     linked = {table for table, _ in ends}
-    add(WARN, "M24", "bảng dữ liệu không nối với bảng nào nên bộ lọc không tác động tới nó", [
+    add(WARN, "M24", "data tables without any relationship, so filters do not affect them", [
         t["name"] for t in model["tables"]
         if linked and t["name"].casefold() not in linked and not t.get("isHidden")
         and any(p.get("sourceType") == "M" for p in t.get("partitionDetails", []))
         and not any(m.get("tableName") == t["name"] for m in model["measures"])])
     plain = {n: clean(e, names=False) for n, e in measures.items()}
-    add(WARN, "M15", "IFERROR hoặc ISERROR che mất lỗi và làm chậm, nên dùng DIVIDE hoặc kiểm tra trước", [
+    add(WARN, "M15", "IFERROR or ISERROR hides errors and is slow; use DIVIDE or check first", [
         n for n, e in plain.items() if re.search(r"\b(?:IFERROR|ISERROR)\s*\(", e, re.IGNORECASE)])
     tables = {t["name"].casefold() for t in model["tables"]}
     whole = re.compile(r"\bCALCULATE(?:TABLE)?\s*\([^()]*(?:\([^()]*\)[^()]*)*,\s*FILTER\s*\(\s*(?:'([^']+)'|(\w+))\s*,", re.IGNORECASE)
-    add(WARN, "M16", "CALCULATE lọc cả bảng bằng FILTER, chậm và có thể khác kết quả; nên lọc theo cột", [
+    add(WARN, "M16", "CALCULATE filters a whole table with FILTER: slow, and the result may differ; filter columns instead", [
         n for n, c in codes.items() if any((a or b).casefold() in tables for a, b in whole.findall(c))])
     alias = re.compile(r"\s*\[[^\]]+\]\s*")
-    add(WARN, "M17", "measure chỉ gọi lại đúng một measure khác", [
+    add(WARN, "M17", "measures that only repeat another measure", [
         # With a format of its own it is there for that reason, as the measures of cards are.
         f"{m['name']} = {codes[m['name']].strip()}" for m in model["measures"]
         if alias.fullmatch(codes[m["name"]]) and not m.get("formatStringExpression")])
-    add(WARN, "M18", "còn ghi chú TODO hoặc hàm thử EVALUATEANDLOG", [
+    add(WARN, "M18", "TODO notes or the test function EVALUATEANDLOG left behind", [
         n for n, e in measures.items() if re.search(r"(?://|--|/\*).*\b(?:TODO|FIXME)\b|\bEVALUATEANDLOG\s*\(", e, re.IGNORECASE)])
     return sorted(found, key=lambda f: f[0] != ERROR)
 
@@ -345,11 +345,11 @@ def compare_models(a: Dict[str, Any], b: Dict[str, Any]) -> Tuple[int, List[str]
 
 def print_finding(finding: Finding, show_all: bool) -> None:
     level, code, message, items = finding
-    print(f"  {level:<4} {code:<3} {message} ({len(items)})")
+    print(f"  {level:<5} {code:<3} {message} ({len(items)})")
     for item in items if show_all else items[:SHOWN]:
         print(f"           - {item}")
     if not show_all and len(items) > SHOWN:
-        print(f"           ... và {len(items) - SHOWN} mục nữa (thêm --all để xem hết)")
+        print(f"           ... and {len(items) - SHOWN} more (add --all to see everything)")
 
 
 def main() -> int:
@@ -370,24 +370,24 @@ def main() -> int:
             report_path = args.report if args.report and index == 0 else path if path.suffix.lower() == ".pbix" else None
             report = load_refs(report_path) if report_path else None
         except (OSError, ValueError, KeyError, zipfile.BadZipFile) as error:
-            print(f"Không đọc được {path}: {error}", file=sys.stderr)
+            print(f"Could not read {path}: {error}", file=sys.stderr)
             return 2
         models.append((path.name, model))
         findings = check_model(model, report, date.today())
         errors += sum(1 for f in findings if f[0] == ERROR)
-        print(f"\n[{path.name}] {len(model['tables'])} bảng, {len(model['measures'])} measure")
+        print(f"\n[{path.name}] {len(model['tables'])} tables, {len(model['measures'])} measures")
         for finding in findings:
             print_finding(finding, args.all)
         if not report:
-            print("  Bỏ qua M1, M7, K1-K5: chưa có báo cáo (thêm --report)")
+            print("  Skipped M1, M7, K1-K5: no report (add --report)")
         elif any(c.get("isCalculated") and not c.get("expression") for c in model["columns"]):
-            print("  Lưu ý M7: model này không kèm công thức cột tính toán, nên có thể báo thừa nhầm")
+            print("  Note on M7: this model comes without the formulas of calculated columns, so some may be called unused by mistake")
 
     for (name_a, a), (name_b, b) in combinations(models, 2):
         shared, different = compare_models(a, b)
-        print(f"\n[So sánh] {name_a} và {name_b}: {shared} measure trùng tên")
+        print(f"\n[Comparison] {name_a} and {name_b}: {shared} measures with the same name")
         if different:
-            print_finding((WARN, "C1", "trùng tên nhưng khác công thức", different), args.all)
+            print_finding((WARN, "C1", "same name but a different formula", different), args.all)
     return 1 if errors else 0
 
 

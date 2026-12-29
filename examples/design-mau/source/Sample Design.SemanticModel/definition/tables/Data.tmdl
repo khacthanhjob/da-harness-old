@@ -1,0 +1,81 @@
+table Data
+	lineageTag: d9199960-6bb7-515f-bb8f-c0d46296ab06
+
+	column Day
+		dataType: dateTime
+		isHidden
+		formatString: dd/mm/yyyy
+		lineageTag: 7901067b-497a-5260-8da2-3aed4d7a7703
+		summarizeBy: none
+		sourceColumn: [Day]
+
+	column Group
+		dataType: string
+		isHidden
+		lineageTag: b7445b11-2352-5fd8-9c56-6d36a6e07fc8
+		summarizeBy: none
+		sourceColumn: [Group]
+
+	column Category
+		dataType: string
+		isHidden
+		lineageTag: 2d632338-77ff-5284-ab9a-c6bd218cfb39
+		summarizeBy: none
+		sourceColumn: [Category]
+
+	column Value
+		dataType: int64
+		formatString: #,0
+		lineageTag: ed744635-6057-5b36-82aa-3fb1b583a796
+		summarizeBy: sum
+		sourceColumn: [Value]
+
+	column Plan
+		dataType: int64
+		formatString: #,0
+		lineageTag: 405245e4-7f4b-5d12-8c19-ec1db14adc87
+		summarizeBy: sum
+		sourceColumn: [Plan]
+
+	column Quantity
+		dataType: int64
+		formatString: #,0
+		lineageTag: 223d5fac-ea5b-5751-a386-5fe32e6b220a
+		summarizeBy: sum
+		sourceColumn: [Quantity]
+
+	column Passed
+		dataType: int64
+		formatString: #,0
+		lineageTag: 1703246c-863e-516d-9528-9466b97276d5
+		summarizeBy: sum
+		sourceColumn: [Passed]
+
+	partition 'Data' = calculated
+		mode: import
+		source =
+				// Made-up data with fixed formulas, so the numbers are the same every time.
+				// 13 months are just enough for last month and last year: 389 days x 4 groups x 3 categories = 4,668 rows.
+				VAR first_day = DATE(2025, 12, 1)
+				VAR amounts =
+				    ADDCOLUMNS(
+				        CROSSJOIN(
+				            CALENDAR(first_day, DATE(2026, 12, 24)),
+				            SELECTCOLUMNS(GENERATESERIES(1, 4), "n", [Value]),
+				            SELECTCOLUMNS(GENERATESERIES(1, 3), "t", [Value])
+				        ),
+				        "plan", 1000000000 * (6 - [n]) / ([t] + 0.2 * [n]),
+				        "wave", 1 + 0.2 * SIN(INT([Date]) + [n]) + INT([Date] - first_day) * 0.0004 * ([n] - 2)
+				    )
+				RETURN
+				    SELECTCOLUMNS(
+				        amounts,
+				        "Day", [Date],
+				        "Group", "Group " & UNICHAR(64 + [n]),
+				        "Category", "Category " & [t],
+				        "Value", INT([plan] * [wave]),
+				        "Plan", INT([plan]),
+				        "Quantity", INT([plan] * [wave] / (250000 + 25000 * [n])),
+				        "Passed", INT([plan] * [wave] / (250000 + 25000 * [n]) * (0.5 + 0.05 * [n] + 0.03 * [t]))
+				    )
+

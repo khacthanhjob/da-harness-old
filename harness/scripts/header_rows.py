@@ -331,7 +331,7 @@ def build_header(
     if places is None:
         for item, data in before:
             item.data = data
-        return [], "hàng bộ lọc không đủ chỗ; hãy bớt hoặc thu hẹp bộ lọc", missing
+        return [], "not enough room in the filter row; remove or narrow filters", missing
 
     order: List[Item] = []
     logo_item = found["logo"] or (add("logo", *copy.deepcopy(logo)) if logo else None)
@@ -352,7 +352,7 @@ def build_header(
         title_right -= width + gap
         order.append(item)
     if title_right - title_left < 100:
-        return [], "hàng đầu không đủ chỗ cho tên trang; giảm header.navigationTabWidth", missing
+        return [], "not enough room for the page title in the first row; reduce header.navigationTabWidth", missing
     size = {**DEFAULTS["fontSizes"], **config["fontSizes"]}["pageTitle"]
     drop = text_drop(row, size)
     title.place(title_left, y + drop, title_right - title_left, row - drop)
@@ -421,7 +421,7 @@ def main() -> int:
             if page.get("visibility") != "HiddenInViewMode":
                 pages.append((path, page, [Item(p) for p in sorted(path.parent.glob("visuals/*/visual.json"))]))
         if not pages:
-            raise ValueError("không tìm thấy trang nào; cần thư mục .Report ở định dạng PBIR")
+            raise ValueError("no page found; a .Report folder in PBIR format is needed")
         tabs = len(pages)
         wide = [entry for entry in pages if entry[1]["width"] >= MIN_PAGE_WIDTH]
         parts = [find_parts(items, page["width"], config.update_measures()) for _, page, items in wide]
@@ -443,15 +443,15 @@ def main() -> int:
             created, problem, missing = build_header(
                 path.parent, page, items, config, tabs, logo, navigation, new_filters)
             if missing:
-                print(f"  NHẮC {page['displayName']}: trang không có bộ lọc {', '.join(missing)} (thêm bằng --add-filters)")
+                print(f"  WARN {page['displayName']}: the page has no filter {', '.join(missing)} (add it with --add-filters)")
             if problem:
-                print(f"  NHẮC {page['displayName']}: bỏ qua, {problem}")
+                print(f"  WARN {page['displayName']}: skipped, {problem}")
                 continue
             moved = [i for i in items + created if i.data != i.original]
             if not moved:
                 continue
             changed += 1
-            print(f"\n[{page['displayName']}] {len(moved)} visual thay đổi, trang cao {height:g} -> {page['height']:g} px")
+            print(f"\n[{page['displayName']}] {len(moved)} visuals change, page height {height:g} -> {page['height']:g} px")
             for item in sorted(moved, key=lambda i: (i.position["y"], i.position["x"])):
                 print(f"  {describe(item)}")
                 if args.apply:
@@ -461,9 +461,9 @@ def main() -> int:
             if args.apply and page["height"] != height:
                 backup.write(path, json.dumps(page, indent=2, ensure_ascii=False) + "\n")
     except (OSError, ConfigError, ValueError, KeyError) as error:
-        print(f"Không dựng được đầu trang: {error}", file=sys.stderr)
+        print(f"Could not build the page header: {error}", file=sys.stderr)
         return 2
-    print(f"\n{'Đã ghi' if args.apply else 'Mới xem trước, chưa ghi:'} {changed} trang.")
+    print(f"\n{'Written:' if args.apply else 'Preview only, not written:'} {changed} pages.")
     if backup.message():
         print(backup.message())
     if args.apply and changed and config["autoReload"]:

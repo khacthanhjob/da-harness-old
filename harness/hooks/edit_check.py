@@ -79,7 +79,7 @@ def main() -> int:
         print(f"edit_check: {error}", file=sys.stderr)
         return 0
     if errors:
-        print("File vừa sửa có lỗi cấu trúc mới:\n" + "\n".join(f"- {e}" for e in errors[:10]), file=sys.stderr)
+        print("The file just edited has new structure errors:\n" + "\n".join(f"- {e}" for e in errors[:10]), file=sys.stderr)
         return 2  # shown to Claude; the edit stays
     return 0
 

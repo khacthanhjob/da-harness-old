@@ -24,34 +24,34 @@ from tmdl import iter_dax, model_folder, read_folder, scan  # noqa: E402
 
 SHOWN = 40
 BLOCKS = {"table", "measure", "column", "hierarchy", "partition", "expression", "function", "calculationItem", "role", "relationship"}
-KIND_NAMES = {"table": "bảng", "column": "cột", "partition": "nguồn dữ liệu của bảng", "relationship": "quan hệ"}
+KIND_NAMES = {"partition": "data source of table"}
 
 
 def visual_changes(old: VisualPart, new: VisualPart) -> List[str]:
     found = []
     if old.type != new.type:
-        found.append(f"đổi loại {old.type} -> {new.type}")
+        found.append(f"type {old.type} -> {new.type}")
     if old.page != new.page:
-        found.append("chuyển trang")
+        found.append("moved to another page")
     if old.box != new.box:
-        found.append("đổi vị trí hoặc kích thước")
+        found.append("new position or size")
     if old.hidden != new.hidden:
-        found.append("ẩn đi" if new.hidden else "hiện ra")
+        found.append("now hidden" if new.hidden else "now shown")
     added, gone = [f for f in new.fields if f not in old.fields], [f for f in old.fields if f not in new.fields]
     if added:
-        found.append(f"thêm trường {', '.join(added)}")
+        found.append(f"added field {', '.join(added)}")
     if gone:
-        found.append(f"bỏ trường {', '.join(gone)}")
+        found.append(f"removed field {', '.join(gone)}")
     if not added and not gone and (list(old.fields) != list(new.fields) or old.fields != new.fields):
-        found.append("đổi thứ tự hoặc cách tính trường")
+        found.append("new order or aggregation of fields")
     if old.sort != new.sort:
-        found.append("đổi sắp xếp")
+        found.append("new sorting")
     if old.filters != new.filters:
-        found.append("đổi bộ lọc")
+        found.append("new filters")
     if (old.objects, old.containers) != (new.objects, new.containers):
-        found.append("đổi định dạng")
+        found.append("new formatting")
     if old.z != new.z:
-        found.append("đổi lớp trên dưới")
+        found.append("new layer order")
     return found
 
 
@@ -59,10 +59,10 @@ def report_changes(old: ReportParts, new: ReportParts) -> List[str]:
     found = []
     for page, name in new.pages.items():
         if page not in old.pages:
-            found.append(f"+ trang {name}")
+            found.append(f"+ page {name}")
         elif old.pages[page] != name:
-            found.append(f"~ trang {old.pages[page]} đổi tên thành {name}")
-    found += [f"- trang {name}" for page, name in old.pages.items() if page not in new.pages]
+            found.append(f"~ page {old.pages[page]} renamed to {name}")
+    found += [f"- page {name}" for page, name in old.pages.items() if page not in new.pages]
     before, after = ({(v.page, v.id): v for v in parts.visuals} for parts in (old, new))
     for key, visual in after.items():
         if key not in before:
@@ -76,14 +76,14 @@ def report_changes(old: ReportParts, new: ReportParts) -> List[str]:
     for page in {**old.page_filters, **new.page_filters}:
         if old.page_filters.get(page, []) != new.page_filters.get(page, []):
             fields = sorted({str(r) for r in field_refs([old.page_filters.get(page), new.page_filters.get(page)])})
-            place = new.pages.get(page) or old.pages.get(page, page) if page else "cả báo cáo"
-            found.append(f"~ bộ lọc {place}: {', '.join(fields)}")
+            place = new.pages.get(page) or old.pages.get(page, page) if page else "whole report"
+            found.append(f"~ filters of {place}: {', '.join(fields)}")
     for page, name in new.pages.items():
         if page in old.pages:
             if sorted(old.interactions.get(page, [])) != sorted(new.interactions.get(page, [])):
-                found.append(f"~ {name}: đổi tương tác giữa các visual")
+                found.append(f"~ {name}: new interactions between visuals")
             if old.page_objects.get(page) != new.page_objects.get(page):
-                found.append(f"~ {name}: đổi định dạng trang")
+                found.append(f"~ {name}: new page formatting")
     marks: Tuple[Dict[str, Any], ...] = tuple({b.id: b for b in parts.bookmarks} for parts in (old, new))
     found += [f"+ bookmark {b.name}" for i, b in marks[1].items() if i not in marks[0]]
     found += [f"- bookmark {b.name}" for i, b in marks[0].items() if i not in marks[1]]
@@ -131,9 +131,9 @@ def formulas(folder: Path) -> Dict[Tuple[str, str], str]:
 
 def live_changes(live: Path, files: Path) -> List[str]:
     opened, saved = formulas(live), formulas(files)
-    found = [("chỉ có trong file", key) for key in saved.keys() - opened.keys()]
-    found += [("chỉ có trong Power BI Desktop", key) for key in opened.keys() - saved.keys()]
-    found += [("khác công thức", key) for key in saved.keys() & opened.keys() if saved[key] != opened[key]]
+    found = [("only in the files", key) for key in saved.keys() - opened.keys()]
+    found += [("only in Power BI Desktop", key) for key in opened.keys() - saved.keys()]
+    found += [("different formula", key) for key in saved.keys() & opened.keys() if saved[key] != opened[key]]
     return sorted(f"{what}: {owner}{f' ({table})' if table else ''}" for what, (owner, table) in found)
 
 
@@ -145,7 +145,7 @@ def export_live(target: Path, window: str) -> None:
         connect_to_model(client, target_name=window, wait_seconds=15)
         client.call_tool("database_operations", {"request": {"operation": "ExportToTmdlFolder", "tmdlFolderPath": str(target)}})
     if not any(target.rglob("*.tmdl")):
-        raise ValueError("Power BI Desktop không xuất được model")
+        raise ValueError("Power BI Desktop could not export the model")
 
 
 def changes(old: Path, new: Path) -> List[str]:
@@ -159,7 +159,7 @@ def print_changes(found: List[str], show_all: bool = False) -> None:
     for line in found if show_all else found[:SHOWN]:
         print(f"  {line}")
     if not show_all and len(found) > SHOWN:
-        print(f"  ... và {len(found) - SHOWN} thay đổi nữa")
+        print(f"  ... and {len(found) - SHOWN} more changes")
 
 
 def main() -> int:
@@ -178,20 +178,20 @@ def main() -> int:
         if args.live:
             model = model_folder(args.report)
             if not model:
-                raise ValueError("không thấy thư mục .SemanticModel của báo cáo")
+                raise ValueError("the .SemanticModel folder of the report was not found")
             with tempfile.TemporaryDirectory() as folder:
                 export_live(Path(folder), args.instance or config["reportName"])
                 found = live_changes(Path(folder), model)
-            print(f"Khác nhau giữa file và Power BI Desktop: {len(found)}")
+            print(f"Differences between the files and Power BI Desktop: {len(found)}")
             print_changes(found, args.all)
             return 1 if found else 0
         since = args.since or ("HEAD" if is_committed(args.report) else LATEST)
         with old_report(args.report, since, config) as old:
             found = changes(old, args.report)
     except (OSError, ConfigError, ValueError, KeyError, RuntimeError) as error:
-        print(f"Không so sánh được: {error}", file=sys.stderr)
+        print(f"Could not compare: {error}", file=sys.stderr)
         return 2
-    print(f"Thay đổi so với {since}: {len(found)}")
+    print(f"Changes since {since}: {len(found)}")
     print_changes(found, args.all)
     return 0
 

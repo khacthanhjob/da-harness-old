@@ -100,7 +100,7 @@ def query_of(visual: VisualPart, own: set, levels: Levels) -> Query:
 def queries_of(parts: ReportParts, levels: Levels, page: Optional[str] = None) -> List[Query]:
     visuals = [v for v in parts.visuals if not v.hidden and (not page or parts.pages[v.page].casefold() == page.casefold())]
     if page and page.casefold() not in {name.casefold() for name in parts.pages.values()}:
-        raise ValueError(f'không có trang "{page}". Các trang: {", ".join(parts.pages.values())}')
+        raise ValueError(f'there is no page "{page}". Pages: {", ".join(parts.pages.values())}')
     return [q for q in (query_of(v, parts.own_measures, levels) for v in visuals) if q.dax or q.skipped]
 
 
@@ -159,25 +159,25 @@ def main() -> int:
         queries = queries_of(parts, level_columns(read_folder(model)) if model else {}, args.page)
         if args.dax:
             for query in queries:
-                print(f"-- {parts.place(query.visual)}\n{query.dax or '-- không đo được: ' + ', '.join(query.skipped)}\n")
+                print(f"-- {parts.place(query.visual)}\n{query.dax or '-- could not be measured: ' + ', '.join(query.skipped)}\n")
             return 0
         with PowerBIMCPClient(readonly=True, timeout=240) as client:
             connect_to_model(client, target_name=args.instance or config["reportName"], wait_seconds=15)
             cold = measure(client, queries, args.runs)
     except (OSError, ConfigError, ValueError, KeyError, RuntimeError) as error:
-        print(f"Không đo được: {error}", file=sys.stderr)
+        print(f"Could not measure: {error}", file=sys.stderr)
         return 2
     for query in sorted((q for q in queries if q.ms is not None), key=lambda q: -(q.ms or 0)):
-        note = f"  (chưa tính {', '.join(query.skipped)})" if query.skipped else ""
+        note = f"  (without {', '.join(query.skipped)})" if query.skipped else ""
         print(f"{query.ms:8.0f} ms  {parts.place(query.visual)}{note}")
     failed = [q for q in queries if q.error]
     for query in failed:
-        print(f"     LỖI     {parts.place(query.visual)}: {query.error}")
+        print(f"     ERROR     {parts.place(query.visual)}: {query.error}")
     for query in queries:
         if not query.dax:
-            print(f"  bỏ qua     {parts.place(query.visual)}: {', '.join(query.skipped)}")
-    print("\nThời gian truy vấn, chưa tính bộ lọc của báo cáo và thời gian vẽ."
-          + ("" if cold else " Không xoá được cache nên số thật có thể cao hơn."))
+            print(f"  skipped    {parts.place(query.visual)}: {', '.join(query.skipped)}")
+    print("\nQuery times, without the filters of the report and the time to draw."
+          + ("" if cold else " The cache could not be cleared, so real times may be higher."))
     return 1 if failed else 0
 
 

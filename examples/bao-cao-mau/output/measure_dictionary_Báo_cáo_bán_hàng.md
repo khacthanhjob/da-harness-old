@@ -1,16 +1,16 @@
-# Từ điển measure: Báo cáo bán hàng
+# Measure dictionary: Báo cáo bán hàng
 
-151 measure, 151 chưa có mô tả. 91 có vẻ không dùng.
+151 measures, 151 without a description. 91 seem unused.
 
-File này được sinh tự động. Muốn sửa mô tả, sửa thuộc tính Description của measure trong Power BI rồi chạy lại.
+This file is generated. To change a description, edit the Description property of the measure in Power BI and run the script again.
 
 ## BOD Measure
 
 ### # Label PY Year
 
-_Chưa có mô tả._
+_No description._
 
-- Dùng ở: Khu vực / cardVisual; Khách hàng / cardVisual; Nhà máy / cardVisual; Nhóm hàng / cardVisual; Tooltip Revenue / cardVisual; Tổng quan / cardVisual
+- Used in: Khu vực / cardVisual; Khách hàng / cardVisual; Nhà máy / cardVisual; Nhóm hàng / cardVisual; Tooltip Revenue / cardVisual; Tổng quan / cardVisual
 
 ```dax
 "Năm " & SELECTEDVALUE('Date'[Year]) - 1 & ":"
@@ -18,10 +18,10 @@ _Chưa có mô tả._
 
 ### # Max Year
 
-_Chưa có mô tả._
+_No description._
 
-- Định dạng: `0`
-- Dùng ở: có vẻ không dùng
+- Format: `0`
+- Used in: seems unused
 
 ```dax
 MAX('Date'[Year])
@@ -29,10 +29,10 @@ MAX('Date'[Year])
 
 ### # Min Year
 
-_Chưa có mô tả._
+_No description._
 
-- Định dạng: `0`
-- Dùng ở: có vẻ không dùng
+- Format: `0`
+- Used in: seems unused
 
 ```dax
 MIN('Date'[Year])
@@ -40,10 +40,10 @@ MIN('Date'[Year])
 
 ### # Next Target
 
-_Chưa có mô tả._
+_No description._
 
-- Dùng ở: có vẻ không dùng
-- Dựa trên: # Dynamic Max year value, CAGR Formula
+- Used in: seems unused
+- Based on: # Dynamic Max year value, CAGR Formula
 
 ```dax
 [# Dynamic Max year value] * [CAGR Formula]
@@ -51,10 +51,10 @@ _Chưa có mô tả._
 
 ### # Sum Remaining Receivable
 
-_Chưa có mô tả._
+_No description._
 
-- Định dạng: `#,0.00`
-- Dùng ở: Công nợ / card; Công nợ / cardVisual; Công nợ / pivotTable
+- Format: `#,0.00`
+- Used in: Công nợ / card; Công nợ / cardVisual; Công nợ / pivotTable
 
 ```dax
 CALCULATE (
@@ -65,10 +65,10 @@ CALCULATE (
 
 ### # YoY Sum Net Revenue Traditional
 
-_Chưa có mô tả._
+_No description._
 
-- Dùng ở: có vẻ không dùng
-- Dựa trên: # Sum net_revenue traditional channel
+- Used in: seems unused
+- Based on: # Sum net_revenue traditional channel
 
 ```dax
 CALCULATE([# Sum net_revenue traditional channel], 
@@ -78,11 +78,11 @@ CALCULATE([# Sum net_revenue traditional channel],
 
 ### % Menu Ratio
 
-_Chưa có mô tả._
+_No description._
 
-- Định dạng: `0.00%;-0.00%;0.00%`
-- Dùng ở: Công nợ / cardVisual
-- Dựa trên: # Sum Remaining Receivable
+- Format: `0.00%;-0.00%;0.00%`
+- Used in: Công nợ / cardVisual
+- Based on: # Sum Remaining Receivable
 
 ```dax
 DIVIDE(
@@ -92,11 +92,11 @@ CALCULATE([# Sum Remaining Receivable],ALLSELECTED(dim_receivables_detail)))
 
 ### CAGR Formula
 
-_Chưa có mô tả._
+_No description._
 
-- Định dạng: `0.00%;-0.00%;0.00%`
-- Dùng ở: có vẻ không dùng
-- Dựa trên: # Dynamic Max year value, # Max Year, # Min Year, # Min year value
+- Format: `0.00%;-0.00%;0.00%`
+- Used in: seems unused
+- Based on: # Dynamic Max year value, # Max Year, # Min Year, # Min year value
 
 ```dax
 DIVIDE([# Dynamic Max year value],[# Min year value])^(1/([# Max year]-[# Min year] + 1)) - 1
@@ -104,10 +104,10 @@ DIVIDE([# Dynamic Max year value],[# Min year value])^(1/([# Max year]-[# Min ye
 
 ### Denominator Check
 
-_Chưa có mô tả._
+_No description._
 
-- Dùng ở: có vẻ không dùng
-- Dựa trên: # Sum Remaining Receivable
+- Used in: seems unused
+- Based on: # Sum Remaining Receivable
 
 ```dax
 CALCULATE([# Sum Remaining Receivable],ALLSELECTED(dim_receivables_detail[Menu]))
@@ -115,9 +115,9 @@ CALCULATE([# Sum Remaining Receivable],ALLSELECTED(dim_receivables_detail[Menu])
 
 ### Measure
 
-_Chưa có mô tả._
+_No description._
 
-- Dùng ở: có vẻ không dùng
+- Used in: seems unused
 
 ```dax
 
@@ -125,9 +125,9 @@ _Chưa có mô tả._
 
 ### _Menu Sort Value
 
-_Chưa có mô tả._
+_No description._
 
-- Dùng ở: có vẻ không dùng
+- Used in: seems unused
 
 ```dax
 MAX(dim_receivables_detail[menu_sort])
@@ -135,11 +135,11 @@ MAX(dim_receivables_detail[menu_sort])
 
 ### # Dynamic Max year value
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: CAGR
-- Dùng ở: có vẻ không dùng
-- Dựa trên: # Sum Net Revenue, # Sum Profit, # Sum Revenue
+- Folder: CAGR
+- Used in: seems unused
+- Based on: # Sum Net Revenue, # Sum Profit, # Sum Revenue
 
 ```dax
 VAR SelectedDim = SELECTEDVALUE( 'Parameter Measure'[Parameter Fields])
@@ -156,11 +156,11 @@ Result
 
 ### # Min year value
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: CAGR
-- Dùng ở: có vẻ không dùng
-- Dựa trên: # Min Year, # Sum Profit
+- Folder: CAGR
+- Used in: seems unused
+- Based on: # Min Year, # Sum Profit
 
 ```dax
 var a = 1
@@ -170,12 +170,12 @@ CALCULATE([# Sum Profit], filter('Date',min('Date'[Year]) = [# Min Year]))
 
 ### # Diff YoY Sum Cost
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: Diff YoY
-- Định dạng: `0.00`
-- Dùng ở: có vẻ không dùng
-- Dựa trên: # Sum Cost, # YoY Sum Cost
+- Folder: Diff YoY
+- Format: `0.00`
+- Used in: seems unused
+- Based on: # Sum Cost, # YoY Sum Cost
 
 ```dax
 [# Sum Cost] - [# YoY Sum Cost]
@@ -183,12 +183,12 @@ _Chưa có mô tả._
 
 ### # Diff YoY Sum Profit
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: Diff YoY
-- Định dạng: `0.00`
-- Dùng ở: có vẻ không dùng
-- Dựa trên: # Sum Profit, # YoY Sum Profit
+- Folder: Diff YoY
+- Format: `0.00`
+- Used in: seems unused
+- Based on: # Sum Profit, # YoY Sum Profit
 
 ```dax
 [# Sum Profit] - [# YoY Sum Profit]
@@ -196,12 +196,12 @@ _Chưa có mô tả._
 
 ### # PY Sum Cost
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: PY
-- Định dạng: `0.00`
-- Dùng ở: có vẻ không dùng
-- Dựa trên: # Sum Cost
+- Folder: PY
+- Format: `0.00`
+- Used in: seems unused
+- Based on: # Sum Cost
 
 ```dax
 CALCULATE([# Sum Cost], PREVIOUSYEAR('Date'[Date]))
@@ -209,12 +209,12 @@ CALCULATE([# Sum Cost], PREVIOUSYEAR('Date'[Date]))
 
 ### # PY Sum Profit
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: PY
-- Định dạng: `0.00`
-- Dùng ở: có vẻ không dùng
-- Dựa trên: # Sum Profit
+- Folder: PY
+- Format: `0.00`
+- Used in: seems unused
+- Based on: # Sum Profit
 
 ```dax
 CALCULATE([# Sum Profit], PREVIOUSYEAR('Date'[Date]))
@@ -222,12 +222,12 @@ CALCULATE([# Sum Profit], PREVIOUSYEAR('Date'[Date]))
 
 ### # Diff PY Sum Cost
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: PY Diff
-- Định dạng: `0.00`
-- Dùng ở: có vẻ không dùng
-- Dựa trên: # PY Sum Cost, # Sum Cost
+- Folder: PY Diff
+- Format: `0.00`
+- Used in: seems unused
+- Based on: # PY Sum Cost, # Sum Cost
 
 ```dax
 [# Sum Cost] - [# PY Sum Cost]
@@ -235,12 +235,12 @@ _Chưa có mô tả._
 
 ### # Diff PY Sum Profit
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: PY Diff
-- Định dạng: `0.00`
-- Dùng ở: có vẻ không dùng
-- Dựa trên: # PY Sum Profit, # Sum Profit
+- Folder: PY Diff
+- Format: `0.00`
+- Used in: seems unused
+- Based on: # PY Sum Profit, # Sum Profit
 
 ```dax
 [# Sum Profit] - [# PY Sum Profit]
@@ -248,12 +248,12 @@ _Chưa có mô tả._
 
 ### # Label Diff PY Sum Cost
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: PY Label
-- Định dạng: `Text`
-- Dùng ở: có vẻ không dùng
-- Dựa trên: # Diff PY Sum Cost, # PY Sum Cost
+- Folder: PY Label
+- Format: `Text`
+- Used in: seems unused
+- Based on: # Diff PY Sum Cost, # PY Sum Cost
 
 ```dax
 VAR up_arrow = UNICHAR(9650)
@@ -271,12 +271,12 @@ VAR up_arrow = UNICHAR(9650)
 
 ### # Label Diff PY Sum Profit
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: PY Label
-- Định dạng: `Text`
-- Dùng ở: có vẻ không dùng
-- Dựa trên: # Diff PY Sum Profit, # PY Sum Profit
+- Folder: PY Label
+- Format: `Text`
+- Used in: seems unused
+- Based on: # Diff PY Sum Profit, # PY Sum Profit
 
 ```dax
 VAR up_arrow = UNICHAR(9650)
@@ -294,11 +294,11 @@ VAR up_arrow = UNICHAR(9650)
 
 ### # Sum Cost
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: Sum
-- Định dạng: `0.00`
-- Dùng ở: có vẻ không dùng
+- Folder: Sum
+- Format: `0.00`
+- Used in: seems unused
 
 ```dax
 SUM(Sales[CostPrice])
@@ -306,11 +306,11 @@ SUM(Sales[CostPrice])
 
 ### # Sum Profit
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: Sum
-- Định dạng: `0.00`
-- Dùng ở: gián tiếp
+- Folder: Sum
+- Format: `0.00`
+- Used in: indirectly
 
 ```dax
 SUM(Sales[Gross_Profit])
@@ -318,12 +318,12 @@ SUM(Sales[Gross_Profit])
 
 ### # YoY Sum Cost
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: YoY
-- Định dạng: `#,0.00`
-- Dùng ở: có vẻ không dùng
-- Dựa trên: # MaxDate, # Sum Cost
+- Folder: YoY
+- Format: `#,0.00`
+- Used in: seems unused
+- Based on: # MaxDate, # Sum Cost
 
 ```dax
 var YoY_Maxdate = [# MaxDate]-365 
@@ -336,12 +336,12 @@ CALCULATE([# Sum Cost],
 
 ### # YoY Sum Profit
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: YoY
-- Định dạng: `#,0.00`
-- Dùng ở: có vẻ không dùng
-- Dựa trên: # MaxDate, # Sum Profit
+- Folder: YoY
+- Format: `#,0.00`
+- Used in: seems unused
+- Based on: # MaxDate, # Sum Profit
 
 ```dax
 var YoY_Maxdate = [# MaxDate]-365 
@@ -356,10 +356,10 @@ CALCULATE([# Sum Profit],
 
 ### Label selected tooltip
 
-_Chưa có mô tả._
+_No description._
 
-- Định dạng: `text`
-- Dùng ở: Tooltip Revenue / card
+- Format: `text`
+- Used in: Tooltip Revenue / card
 
 ```dax
 COALESCE(
@@ -377,10 +377,10 @@ COALESCE(
 
 ### # Contribution in Sum Revenue of Traditional Channel
 
-_Chưa có mô tả._
+_No description._
 
-- Dùng ở: có vẻ không dùng
-- Dựa trên: # Sum Net Revenue, # Sum net_revenue traditional channel
+- Used in: seems unused
+- Based on: # Sum Net Revenue, # Sum net_revenue traditional channel
 
 ```dax
 DIVIDE([# Sum net_revenue traditional channel],[# Sum Net Revenue],0)
@@ -388,10 +388,10 @@ DIVIDE([# Sum net_revenue traditional channel],[# Sum Net Revenue],0)
 
 ### # Sum Net Revenue Last Month Traditional Channel
 
-_Chưa có mô tả._
+_No description._
 
-- Dùng ở: có vẻ không dùng
-- Dựa trên: # Sum net_revenue traditional channel
+- Used in: seems unused
+- Based on: # Sum net_revenue traditional channel
 
 ```dax
 CALCULATE(
@@ -402,10 +402,10 @@ CALCULATE(
 
 ### # Sum net_revenue traditional channel
 
-_Chưa có mô tả._
+_No description._
 
-- Dùng ở: có vẻ không dùng
-- Dựa trên: # Sum Net Revenue
+- Used in: seems unused
+- Based on: # Sum Net Revenue
 
 ```dax
 CALCULATE([# Sum Net Revenue], CustomerGroups[level1] = "Kênh truyền thống")
@@ -415,10 +415,10 @@ CALCULATE([# Sum Net Revenue], CustomerGroups[level1] = "Kênh truyền thống"
 
 ### # Label County Coverage
 
-_Chưa có mô tả._
+_No description._
 
-- Dùng ở: Phạm vi hiện diện / card
-- Dựa trên: # Label Coverage
+- Used in: Phạm vi hiện diện / card
+- Based on: # Label Coverage
 
 ```dax
 Var province = SELECTEDVALUE(Provinces[Province]) 
@@ -429,10 +429,10 @@ result & ": " & [# Label Coverage]
 
 ### # Label Coverage
 
-_Chưa có mô tả._
+_No description._
 
-- Dùng ở: gián tiếp
-- Dựa trên: # Count County, # Count County Have Customer
+- Used in: indirectly
+- Based on: # Count County, # Count County Have Customer
 
 ```dax
 [# Count County Have Customer] & " /" & [# Count County] & " quận,huyện"
@@ -440,9 +440,9 @@ _Chưa có mô tả._
 
 ### # Label Have Customer
 
-_Chưa có mô tả._
+_No description._
 
-- Dùng ở: gián tiếp
+- Used in: indirectly
 
 ```dax
 IF(
@@ -454,10 +454,10 @@ IF(
 
 ### # Label Province Coverage
 
-_Chưa có mô tả._
+_No description._
 
-- Dùng ở: Phạm vi hiện diện / card
-- Dựa trên: # Count Province, # Count Province Have Customer
+- Used in: Phạm vi hiện diện / card
+- Based on: # Count Province, # Count Province Have Customer
 
 ```dax
 [# Count Province Have Customer] & " /" & [# Count Province] & " Tỉnh"
@@ -465,10 +465,10 @@ _Chưa có mô tả._
 
 ### # Label Update data
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: Label
-- Dùng ở: Báo cáo / multiRowCard; Công nợ / multiRowCard; Khu vực / multiRowCard; Khách hàng / multiRowCard; Khách mới & rời bỏ / multiRowCard; Nhà máy / multiRowCard; Nhóm hàng / multiRowCard; Phạm vi hiện diện / multiRowCard; Tổng quan / multiRowCard
+- Folder: Label
+- Used in: Báo cáo / multiRowCard; Công nợ / multiRowCard; Khu vực / multiRowCard; Khách hàng / multiRowCard; Khách mới & rời bỏ / multiRowCard; Nhà máy / multiRowCard; Nhóm hàng / multiRowCard; Phạm vi hiện diện / multiRowCard; Tổng quan / multiRowCard
 
 ```dax
 "Dữ liệu mới nhất: " & 
@@ -480,10 +480,10 @@ DATEDIFF(CALCULATE(MAX(Sales[Date]), REMOVEFILTERS('Date')), TODAY(), DAY) &
 
 ### # Label Year
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: Label
-- Dùng ở: có vẻ không dùng
+- Folder: Label
+- Used in: seems unused
 
 ```dax
 "Năm " & SELECTEDVALUE('Date'[Date].[Year])
@@ -491,10 +491,10 @@ _Chưa có mô tả._
 
 ### # Label YoY Year
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: Label
-- Dùng ở: Nhóm hàng / cardVisual
+- Folder: Label
+- Used in: Nhóm hàng / cardVisual
 
 ```dax
 "Cùng kì: "
@@ -502,10 +502,10 @@ _Chưa có mô tả._
 
 ### Label first county
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: Label
-- Dùng ở: Phạm vi hiện diện / shapeMap
+- Folder: Label
+- Used in: Phạm vi hiện diện / shapeMap
 
 ```dax
 FIRSTNONBLANK(Counties[CountyName],1)
@@ -513,10 +513,10 @@ FIRSTNONBLANK(Counties[CountyName],1)
 
 ### Label first_province
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: Label
-- Dùng ở: Khu vực / shapeMap; Phạm vi hiện diện / shapeMap
+- Folder: Label
+- Used in: Khu vực / shapeMap; Phạm vi hiện diện / shapeMap
 
 ```dax
 FIRSTNONBLANK(Provinces[Province],1)
@@ -524,11 +524,11 @@ FIRSTNONBLANK(Provinces[Province],1)
 
 ### # Label Diff YoY Count Customers
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: Label Diff YoY
-- Dùng ở: Khu vực / cardVisual; Khách hàng / cardVisual; Nhà máy / cardVisual; Nhóm hàng / cardVisual; Tổng quan / cardVisual
-- Dựa trên: # Diff YoY Count Customers, # YoY Count Customers
+- Folder: Label Diff YoY
+- Used in: Khu vực / cardVisual; Khách hàng / cardVisual; Nhà máy / cardVisual; Nhóm hàng / cardVisual; Tổng quan / cardVisual
+- Based on: # Diff YoY Count Customers, # YoY Count Customers
 
 ```dax
 VAR up_arrow = UNICHAR(9650)
@@ -546,12 +546,12 @@ IF(
 
 ### # Label Diff YoY Count Province
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: Label Diff YoY
-- Định dạng: `Text`
-- Dùng ở: có vẻ không dùng
-- Dựa trên: # Diff YoY Count Province, # YoY Count Province
+- Folder: Label Diff YoY
+- Format: `Text`
+- Used in: seems unused
+- Based on: # Diff YoY Count Province, # YoY Count Province
 
 ```dax
 VAR up_arrow = UNICHAR(9650)
@@ -569,12 +569,12 @@ VAR up_arrow = UNICHAR(9650)
 
 ### # Label Diff YoY Sum Cost
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: Label Diff YoY
-- Định dạng: `Text`
-- Dùng ở: có vẻ không dùng
-- Dựa trên: # Diff YoY Sum Cost, # YoY Sum Cost
+- Folder: Label Diff YoY
+- Format: `Text`
+- Used in: seems unused
+- Based on: # Diff YoY Sum Cost, # YoY Sum Cost
 
 ```dax
 VAR up_arrow = UNICHAR(9650)
@@ -592,12 +592,12 @@ VAR up_arrow = UNICHAR(9650)
 
 ### # Label Diff YoY Sum Less Deduction
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: Label Diff YoY
-- Định dạng: `Text`
-- Dùng ở: có vẻ không dùng
-- Dựa trên: # Diff YoY Sum Less Deduction, # YoY Sum Less Deduction
+- Folder: Label Diff YoY
+- Format: `Text`
+- Used in: seems unused
+- Based on: # Diff YoY Sum Less Deduction, # YoY Sum Less Deduction
 
 ```dax
 VAR up_arrow = UNICHAR(9650)
@@ -615,11 +615,11 @@ VAR up_arrow = UNICHAR(9650)
 
 ### # Label Diff YoY Sum Net Revenue
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: Label Diff YoY
-- Dùng ở: Báo cáo / tableEx; Khu vực / cardVisual; Khách hàng / cardVisual; Nhà máy / cardVisual; Nhóm hàng / cardVisual; Nhóm hàng / pivotTable; Tooltip Revenue / cardVisual; Tổng quan / cardVisual
-- Dựa trên: # Diff YoY Sum Net Revenue, # YoY Sum Net Revenue
+- Folder: Label Diff YoY
+- Used in: Báo cáo / tableEx; Khu vực / cardVisual; Khách hàng / cardVisual; Nhà máy / cardVisual; Nhóm hàng / cardVisual; Nhóm hàng / pivotTable; Tooltip Revenue / cardVisual; Tổng quan / cardVisual
+- Based on: # Diff YoY Sum Net Revenue, # YoY Sum Net Revenue
 
 ```dax
 VAR up_arrow = UNICHAR(9650)
@@ -637,12 +637,12 @@ IF(
 
 ### # Label Diff YoY Sum Profit
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: Label Diff YoY
-- Định dạng: `Text`
-- Dùng ở: có vẻ không dùng
-- Dựa trên: # Diff YoY Sum Profit, # YoY Sum Profit
+- Folder: Label Diff YoY
+- Format: `Text`
+- Used in: seems unused
+- Based on: # Diff YoY Sum Profit, # YoY Sum Profit
 
 ```dax
 VAR up_arrow = UNICHAR(9650)
@@ -660,11 +660,11 @@ VAR up_arrow = UNICHAR(9650)
 
 ### # Label Diff YoY Sum Rebate
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: Label Diff YoY
-- Dùng ở: có vẻ không dùng
-- Dựa trên: # Diff YoY Sum Rebate, # YoY Sum Rebate
+- Folder: Label Diff YoY
+- Used in: seems unused
+- Based on: # Diff YoY Sum Rebate, # YoY Sum Rebate
 
 ```dax
 VAR up_arrow = UNICHAR(9650)
@@ -682,11 +682,11 @@ IF(
 
 ### # Label Diff YoY Sum Revenue
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: Label Diff YoY
-- Dùng ở: có vẻ không dùng
-- Dựa trên: # Diff YoY Sum Revenue, # YoY Sum Revenue
+- Folder: Label Diff YoY
+- Used in: seems unused
+- Based on: # Diff YoY Sum Revenue, # YoY Sum Revenue
 
 ```dax
 VAR up_arrow = UNICHAR(9650)
@@ -706,10 +706,10 @@ IF(
 
 ### # Average Order Value
 
-_Chưa có mô tả._
+_No description._
 
-- Dùng ở: Nhóm hàng / tableEx
-- Dựa trên: # Count Order, # Sum Net Revenue
+- Used in: Nhóm hàng / tableEx
+- Based on: # Count Order, # Sum Net Revenue
 
 ```dax
 [# Sum Net Revenue] / [# Count Order]
@@ -717,10 +717,10 @@ _Chưa có mô tả._
 
 ### # Diff YoY Sum Net Revenue New Customer
 
-_Chưa có mô tả._
+_No description._
 
-- Dùng ở: Khách mới & rời bỏ / pivotTable
-- Dựa trên: # Sum Net Revenue New Customer, # YoY Sum Net Revenue New Customer
+- Used in: Khách mới & rời bỏ / pivotTable
+- Based on: # Sum Net Revenue New Customer, # YoY Sum Net Revenue New Customer
 
 ```dax
 [# Sum Net Revenue New Customer] - [# YoY Sum Net Revenue New Customer]
@@ -728,9 +728,9 @@ _Chưa có mô tả._
 
 ### # MaxDate
 
-_Chưa có mô tả._
+_No description._
 
-- Dùng ở: gián tiếp
+- Used in: indirectly
 
 ```dax
 MAX(Sales[Date])
@@ -738,10 +738,10 @@ MAX(Sales[Date])
 
 ### # YoY Sum Net Revenue New Customer
 
-_Chưa có mô tả._
+_No description._
 
-- Dùng ở: Khách mới & rời bỏ / pivotTable
-- Dựa trên: # Sum Net Revenue New Customer
+- Used in: Khách mới & rời bỏ / pivotTable
+- Based on: # Sum Net Revenue New Customer
 
 ```dax
 var _year = SELECTEDVALUE('Date'[Year])
@@ -751,9 +751,9 @@ CALCULATE([# Sum Net Revenue New Customer], SAMEPERIODLASTYEAR('Date'[Date]))
 
 ### IsNewCustomer
 
-_Chưa có mô tả._
+_No description._
 
-- Dùng ở: có vẻ không dùng
+- Used in: seems unused
 
 ```dax
 VAR _YearSelected =
@@ -769,9 +769,9 @@ IF ( _YearStart = _YearSelected, 1, 0 )
 
 ### Zero
 
-_Chưa có mô tả._
+_No description._
 
-- Dùng ở: Tổng quan / clusteredBarChart
+- Used in: Tổng quan / clusteredBarChart
 
 ```dax
 0
@@ -779,9 +779,9 @@ _Chưa có mô tả._
 
 ### min sales date
 
-_Chưa có mô tả._
+_No description._
 
-- Dùng ở: có vẻ không dùng
+- Used in: seems unused
 
 ```dax
 CALCULATE (
@@ -792,10 +792,10 @@ CALCULATE (
 
 ### # Count Churned Customers
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: Count
-- Dùng ở: Khách mới & rời bỏ / cardVisual; Khách mới & rời bỏ / pivotTable
+- Folder: Count
+- Used in: Khách mới & rời bỏ / cardVisual; Khách mới & rời bỏ / pivotTable
 
 ```dax
 VAR _Year = SELECTEDVALUE ( 'Date'[Year] )
@@ -815,12 +815,12 @@ COUNTROWS ( EXCEPT ( CustomersPrevYear, CustomersCurrYear ) )
 
 ### # Count New Customer
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: Count
-- Định dạng: `0`
-- Dùng ở: Khách mới & rời bỏ / cardVisual; Khách mới & rời bỏ / pivotTable
-- Dựa trên: # Count Customer
+- Folder: Count
+- Format: `0`
+- Used in: Khách mới & rời bỏ / cardVisual; Khách mới & rời bỏ / pivotTable
+- Based on: # Count Customer
 
 ```dax
 VAR _year =SELECTEDVALUE('Date'[Year])
@@ -830,10 +830,10 @@ CALCULATE([# Count Customer], Customers[Year_Start] = _year)
 
 ### # Count New Customers (Ever-First-Time, Year)
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: Count
-- Dùng ở: có vẻ không dùng
+- Folder: Count
+- Used in: seems unused
 
 ```dax
 VAR StartDate = MIN ( 'Date'[Date] )
@@ -858,11 +858,11 @@ RETURN COUNTROWS ( EXCEPT ( Cust_In, Cust_Before ) )
 
 ### # Count Order
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: Count
-- Định dạng: `#,0`
-- Dùng ở: Khu vực / cardVisual; Khu vực / tableEx; Khách hàng / cardVisual; Khách hàng / pieChart; Khách hàng / tableEx; Nhà máy / cardVisual; Nhà máy / tableEx; Nhóm hàng / cardVisual; Nhóm hàng / tableEx; Tổng quan / cardVisual
+- Folder: Count
+- Format: `#,0`
+- Used in: Khu vực / cardVisual; Khu vực / tableEx; Khách hàng / cardVisual; Khách hàng / pieChart; Khách hàng / tableEx; Nhà máy / cardVisual; Nhà máy / tableEx; Nhóm hàng / cardVisual; Nhóm hàng / tableEx; Tổng quan / cardVisual
 
 ```dax
 DISTINCTCOUNT(Sales[SaleOrderID])
@@ -870,11 +870,11 @@ DISTINCTCOUNT(Sales[SaleOrderID])
 
 ### # Count Products
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: Count
-- Định dạng: `0`
-- Dùng ở: Nhà máy / pieChart
+- Folder: Count
+- Format: `0`
+- Used in: Nhà máy / pieChart
 
 ```dax
 DISTINCTCOUNT(Sales[ProductID])
@@ -882,12 +882,12 @@ DISTINCTCOUNT(Sales[ProductID])
 
 ### # Count Customer
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: Customers
-- Định dạng: `#,0`
-- Dùng ở: Khu vực / cardVisual; Khu vực / tableEx; Khách hàng / cardVisual; Khách hàng / lineClusteredColumnComboChart; Nhà máy / cardVisual; Nhà máy / tableEx; Nhóm hàng / cardVisual; Phạm vi hiện diện / cardVisual; Phạm vi hiện diện / pivotTable; Tổng quan / cardVisual
-- Dựa trên: # Label Have Customer
+- Folder: Customers
+- Format: `#,0`
+- Used in: Khu vực / cardVisual; Khu vực / tableEx; Khách hàng / cardVisual; Khách hàng / lineClusteredColumnComboChart; Nhà máy / cardVisual; Nhà máy / tableEx; Nhóm hàng / cardVisual; Phạm vi hiện diện / cardVisual; Phạm vi hiện diện / pivotTable; Tổng quan / cardVisual
+- Based on: # Label Have Customer
 
 ```dax
 var cus_count = DISTINCTCOUNT(Sales[CustomerID])
@@ -897,12 +897,12 @@ if(cus_count,cus_count,if([# Label Have Customer] = "Có",0,BLANK()))
 
 ### Sum Lost Revenue (Churned) Diff % PD
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: Diff % PD
-- Định dạng: `0.00%`
-- Dùng ở: có vẻ không dùng
-- Dựa trên: Sum Lost Revenue (Churned), Sum Lost Revenue (Churned) PD
+- Folder: Diff % PD
+- Format: `0.00%`
+- Used in: seems unused
+- Based on: Sum Lost Revenue (Churned), Sum Lost Revenue (Churned) PD
 
 ```dax
 VAR this_value = [Sum Lost Revenue (Churned)]
@@ -913,12 +913,12 @@ DIVIDE(this_value, vs_value, 0)
 
 ### Sum Lost Revenue (Churned) Diff % PM
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: Diff % PM
-- Định dạng: `0.00%`
-- Dùng ở: có vẻ không dùng
-- Dựa trên: Sum Lost Revenue (Churned), Sum Lost Revenue (Churned) PM
+- Folder: Diff % PM
+- Format: `0.00%`
+- Used in: seems unused
+- Based on: Sum Lost Revenue (Churned), Sum Lost Revenue (Churned) PM
 
 ```dax
 VAR this_value = [Sum Lost Revenue (Churned)]
@@ -929,12 +929,12 @@ DIVIDE(this_value, vs_value, 0)
 
 ### Sum Lost Revenue (Churned) Diff % PY
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: Diff % PY
-- Định dạng: `0.00%`
-- Dùng ở: có vẻ không dùng
-- Dựa trên: Sum Lost Revenue (Churned), Sum Lost Revenue (Churned) PY
+- Folder: Diff % PY
+- Format: `0.00%`
+- Used in: seems unused
+- Based on: Sum Lost Revenue (Churned), Sum Lost Revenue (Churned) PY
 
 ```dax
 VAR this_value = [Sum Lost Revenue (Churned)]
@@ -945,12 +945,12 @@ DIVIDE(this_value, vs_value, 0)
 
 ### Sum Lost Revenue (Churned) Diff % YoY
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: Diff % YoY
-- Định dạng: `0.00%`
-- Dùng ở: có vẻ không dùng
-- Dựa trên: Sum Lost Revenue (Churned), Sum Lost Revenue (Churned) YoY
+- Folder: Diff % YoY
+- Format: `0.00%`
+- Used in: seems unused
+- Based on: Sum Lost Revenue (Churned), Sum Lost Revenue (Churned) YoY
 
 ```dax
 VAR this_value = [Sum Lost Revenue (Churned)]
@@ -961,12 +961,12 @@ DIVIDE(this_value, vs_value, 0)
 
 ### # Diff YoY Count Customers
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: Diff YoY
-- Định dạng: `#,0`
-- Dùng ở: Nhóm hàng / cardVisual
-- Dựa trên: # Count Customer, # YoY Count Customers
+- Folder: Diff YoY
+- Format: `#,0`
+- Used in: Nhóm hàng / cardVisual
+- Based on: # Count Customer, # YoY Count Customers
 
 ```dax
 [# Count Customer] - [# YoY Count Customers]
@@ -974,11 +974,11 @@ _Chưa có mô tả._
 
 ### # Diff YoY Count Province
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: Diff YoY
-- Dùng ở: có vẻ không dùng
-- Dựa trên: # Count Province, # YoY Count Province
+- Folder: Diff YoY
+- Used in: seems unused
+- Based on: # Count Province, # YoY Count Province
 
 ```dax
 [# Count Province] - [# YoY Count Province]
@@ -986,11 +986,11 @@ _Chưa có mô tả._
 
 ### # Diff YoY Sum Less Deduction
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: Diff YoY
-- Dùng ở: có vẻ không dùng
-- Dựa trên: # Sum Less Deduction, # YoY Sum Less Deduction
+- Folder: Diff YoY
+- Used in: seems unused
+- Based on: # Sum Less Deduction, # YoY Sum Less Deduction
 
 ```dax
 [# Sum Less Deduction] - [# YoY Sum Less Deduction]
@@ -998,12 +998,12 @@ _Chưa có mô tả._
 
 ### # Diff YoY Sum Net Revenue
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: Diff YoY
-- Định dạng: `#,0.00`
-- Dùng ở: Báo cáo / tableEx; Khu vực / cardVisual; Khách hàng / cardVisual; Khách hàng / tableEx; Nhà máy / cardVisual; Nhà máy / tableEx; Nhóm hàng / cardVisual; Nhóm hàng / pivotTable; Tooltip Revenue / cardVisual; Tổng quan / cardVisual; Tổng quan / treemap
-- Dựa trên: # Sum Net Revenue, # YoY Sum Net Revenue
+- Folder: Diff YoY
+- Format: `#,0.00`
+- Used in: Báo cáo / tableEx; Khu vực / cardVisual; Khách hàng / cardVisual; Khách hàng / tableEx; Nhà máy / cardVisual; Nhà máy / tableEx; Nhóm hàng / cardVisual; Nhóm hàng / pivotTable; Tooltip Revenue / cardVisual; Tổng quan / cardVisual; Tổng quan / treemap
+- Based on: # Sum Net Revenue, # YoY Sum Net Revenue
 
 ```dax
 [# Sum Net Revenue] - [# YoY Sum Net Revenue]
@@ -1011,12 +1011,12 @@ _Chưa có mô tả._
 
 ### # Diff YoY Sum Rebate
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: Diff YoY
-- Định dạng: `#,0.00`
-- Dùng ở: có vẻ không dùng
-- Dựa trên: # Sum Rebate, # YoY Sum Rebate
+- Folder: Diff YoY
+- Format: `#,0.00`
+- Used in: seems unused
+- Based on: # Sum Rebate, # YoY Sum Rebate
 
 ```dax
 [# Sum Rebate] - [# YoY Sum Rebate]
@@ -1024,12 +1024,12 @@ _Chưa có mô tả._
 
 ### # Diff YoY Sum Revenue
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: Diff YoY
-- Định dạng: `#,0.00`
-- Dùng ở: có vẻ không dùng
-- Dựa trên: # Sum Revenue, # YoY Sum Revenue
+- Folder: Diff YoY
+- Format: `#,0.00`
+- Used in: seems unused
+- Based on: # Sum Revenue, # YoY Sum Revenue
 
 ```dax
 [# Sum Revenue] - [# YoY Sum Revenue]
@@ -1037,11 +1037,11 @@ _Chưa có mô tả._
 
 ### Sum Lost Revenue (Churned) Diff PD
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: DiffPD
-- Dùng ở: có vẻ không dùng
-- Dựa trên: Sum Lost Revenue (Churned), Sum Lost Revenue (Churned) PD
+- Folder: DiffPD
+- Used in: seems unused
+- Based on: Sum Lost Revenue (Churned), Sum Lost Revenue (Churned) PD
 
 ```dax
 VAR this_value = [Sum Lost Revenue (Churned)]
@@ -1052,11 +1052,11 @@ IF(ISBLANK(vs_value), BLANK(), IF(ISBLANK(this_value), 0, this_value - vs_value)
 
 ### Sum Lost Revenue (Churned) Diff PM
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: DiffPM
-- Dùng ở: có vẻ không dùng
-- Dựa trên: Sum Lost Revenue (Churned), Sum Lost Revenue (Churned) PM
+- Folder: DiffPM
+- Used in: seems unused
+- Based on: Sum Lost Revenue (Churned), Sum Lost Revenue (Churned) PM
 
 ```dax
 VAR this_value = [Sum Lost Revenue (Churned)]
@@ -1067,11 +1067,11 @@ IF(ISBLANK(vs_value), BLANK(), IF(ISBLANK(this_value), 0, this_value - vs_value)
 
 ### Sum Lost Revenue (Churned) Diff PY
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: DiffPY
-- Dùng ở: có vẻ không dùng
-- Dựa trên: Sum Lost Revenue (Churned), Sum Lost Revenue (Churned) PY
+- Folder: DiffPY
+- Used in: seems unused
+- Based on: Sum Lost Revenue (Churned), Sum Lost Revenue (Churned) PY
 
 ```dax
 VAR this_value = [Sum Lost Revenue (Churned)]
@@ -1082,11 +1082,11 @@ IF(ISBLANK(vs_value), BLANK(), IF(ISBLANK(this_value), 0, this_value - vs_value)
 
 ### Sum Lost Revenue (Churned) Diff YoY
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: DiffYoY
-- Dùng ở: Khách mới & rời bỏ / pivotTable
-- Dựa trên: Sum Lost Revenue (Churned), Sum Lost Revenue (Churned) YoY
+- Folder: DiffYoY
+- Used in: Khách mới & rời bỏ / pivotTable
+- Based on: Sum Lost Revenue (Churned), Sum Lost Revenue (Churned) YoY
 
 ```dax
 VAR this_value = [Sum Lost Revenue (Churned)]
@@ -1097,12 +1097,12 @@ IF(ISBLANK(vs_value), BLANK(), IF(ISBLANK(this_value), 0, this_value - vs_value)
 
 ### # Max Revenue - Revenue
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: For CustomerType
-- Định dạng: `#,0.00`
-- Dùng ở: Khách hàng / cardVisual
-- Dựa trên: # Sum Net Revenue
+- Folder: For CustomerType
+- Format: `#,0.00`
+- Used in: Khách hàng / cardVisual
+- Based on: # Sum Net Revenue
 
 ```dax
 VAR MaxRevenue =
@@ -1124,11 +1124,11 @@ RETURN
 
 ### # Max Revenue - Year Label
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: For CustomerType
-- Dùng ở: Khách hàng / cardVisual
-- Dựa trên: # Sum Net Revenue
+- Folder: For CustomerType
+- Used in: Khách hàng / cardVisual
+- Based on: # Sum Net Revenue
 
 ```dax
 VAR MaxRevenue =
@@ -1150,10 +1150,10 @@ RETURN
 
 ### # Count County
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: Geography
-- Dùng ở: gián tiếp
+- Folder: Geography
+- Used in: indirectly
 
 ```dax
 COUNT(Counties[CountyID])
@@ -1161,11 +1161,11 @@ COUNT(Counties[CountyID])
 
 ### # Count County Have Customer
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: Geography
-- Dùng ở: gián tiếp
-- Dựa trên: # Count Customer
+- Folder: Geography
+- Used in: indirectly
+- Based on: # Count Customer
 
 ```dax
 COUNTROWS(
@@ -1178,10 +1178,10 @@ COUNTROWS(
 
 ### # Count Province
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: Geography
-- Dùng ở: gián tiếp
+- Folder: Geography
+- Used in: indirectly
 
 ```dax
 CALCULATE(DISTINCTCOUNT(Provinces[Province]), FILTER(Provinces,Provinces[CountryID]<> "khác"))
@@ -1189,10 +1189,10 @@ CALCULATE(DISTINCTCOUNT(Provinces[Province]), FILTER(Provinces,Provinces[Country
 
 ### # Count Province Have Customer
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: Geography
-- Dùng ở: Khu vực / card
+- Folder: Geography
+- Used in: Khu vực / card
 
 ```dax
 CALCULATE(DISTINCTCOUNTNOBLANK(Provinces[ProvinceID]), FILTER(Sales,Sales[Net_Revenue] > 0), Provinces[Province] <> "khác")
@@ -1200,11 +1200,11 @@ CALCULATE(DISTINCTCOUNTNOBLANK(Provinces[ProvinceID]), FILTER(Sales,Sales[Net_Re
 
 ### # Max Population
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: Geography
-- Định dạng: `0`
-- Dùng ở: có vẻ không dùng
+- Folder: Geography
+- Format: `0`
+- Used in: seems unused
 
 ```dax
 MAX(Counties[Population])
@@ -1212,11 +1212,11 @@ MAX(Counties[Population])
 
 ### # Sum Population Count
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: Geography
-- Định dạng: `#,0`
-- Dùng ở: Phạm vi hiện diện / pivotTable
+- Folder: Geography
+- Format: `#,0`
+- Used in: Phạm vi hiện diện / pivotTable
 
 ```dax
 SUM(Counties[Population])
@@ -1224,10 +1224,10 @@ SUM(Counties[Population])
 
 ### # Suml Area
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: Geography
-- Dùng ở: gián tiếp
+- Folder: Geography
+- Used in: indirectly
 
 ```dax
 SUM(Counties[Area])
@@ -1235,12 +1235,12 @@ SUM(Counties[Area])
 
 ### # Suml Emirates
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: Geography
-- Định dạng: `0`
-- Dùng ở: Phạm vi hiện diện / pivotTable
-- Dựa trên: # Sum Population Count, # Suml Area
+- Folder: Geography
+- Format: `0`
+- Used in: Phạm vi hiện diện / pivotTable
+- Based on: # Sum Population Count, # Suml Area
 
 ```dax
 DIVIDE([# Sum Population Count],[# Suml Area])
@@ -1248,11 +1248,11 @@ DIVIDE([# Sum Population Count],[# Suml Area])
 
 ### # Label Sum Lost Revenue (Churned) Diff % PD
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: Label Diff %PD
-- Dùng ở: có vẻ không dùng
-- Dựa trên: Sum Lost Revenue (Churned) Diff % PD, Sum Lost Revenue (Churned) Diff PD, Sum Lost Revenue (Churned) PD
+- Folder: Label Diff %PD
+- Used in: seems unused
+- Based on: Sum Lost Revenue (Churned) Diff % PD, Sum Lost Revenue (Churned) Diff PD, Sum Lost Revenue (Churned) PD
 
 ```dax
 VAR up_arrow   = UNICHAR(9650)
@@ -1266,11 +1266,11 @@ RETURN IF(diff < 0, pct & " " & down_arrow, pct & " " & up_arrow)
 
 ### # Label Sum Lost Revenue (Churned) Diff % PM
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: Label Diff %PM
-- Dùng ở: có vẻ không dùng
-- Dựa trên: Sum Lost Revenue (Churned) Diff % PM, Sum Lost Revenue (Churned) Diff PM, Sum Lost Revenue (Churned) PM
+- Folder: Label Diff %PM
+- Used in: seems unused
+- Based on: Sum Lost Revenue (Churned) Diff % PM, Sum Lost Revenue (Churned) Diff PM, Sum Lost Revenue (Churned) PM
 
 ```dax
 VAR up_arrow   = UNICHAR(9650)
@@ -1284,11 +1284,11 @@ RETURN IF(diff < 0, pct & " " & down_arrow, pct & " " & up_arrow)
 
 ### # Label Sum Lost Revenue (Churned) Diff % PY
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: Label Diff %PY
-- Dùng ở: có vẻ không dùng
-- Dựa trên: Sum Lost Revenue (Churned) Diff % PY, Sum Lost Revenue (Churned) Diff PY, Sum Lost Revenue (Churned) PY
+- Folder: Label Diff %PY
+- Used in: seems unused
+- Based on: Sum Lost Revenue (Churned) Diff % PY, Sum Lost Revenue (Churned) Diff PY, Sum Lost Revenue (Churned) PY
 
 ```dax
 VAR up_arrow   = UNICHAR(9650)
@@ -1302,11 +1302,11 @@ RETURN IF(diff < 0, pct & " " & down_arrow, pct & " " & up_arrow)
 
 ### # Label Sum Lost Revenue (Churned) Diff % YoY
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: Label Diff %YoY
-- Dùng ở: có vẻ không dùng
-- Dựa trên: Sum Lost Revenue (Churned) Diff % YoY, Sum Lost Revenue (Churned) Diff YoY, Sum Lost Revenue (Churned) YoY
+- Folder: Label Diff %YoY
+- Used in: seems unused
+- Based on: Sum Lost Revenue (Churned) Diff % YoY, Sum Lost Revenue (Churned) Diff YoY, Sum Lost Revenue (Churned) YoY
 
 ```dax
 VAR up_arrow   = UNICHAR(9650)
@@ -1320,12 +1320,12 @@ RETURN IF(diff < 0, pct & " " & down_arrow, pct & " " & up_arrow)
 
 ### # Ratio Less Deduction
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: Less Deduction
-- Định dạng: `0.00%;-0.00%;0.00%`
-- Dùng ở: có vẻ không dùng
-- Dựa trên: # Sum Less Deduction, # Sum Revenue
+- Folder: Less Deduction
+- Format: `0.00%;-0.00%;0.00%`
+- Used in: seems unused
+- Based on: # Sum Less Deduction, # Sum Revenue
 
 ```dax
 [# Sum Less Deduction] / [# Sum Revenue]
@@ -1333,12 +1333,12 @@ _Chưa có mô tả._
 
 ### # Ratio Sum Discount
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: Less Deduction
-- Định dạng: `0.00%;-0.00%;0.00%`
-- Dùng ở: có vẻ không dùng
-- Dựa trên: # Sum Less Deduction
+- Folder: Less Deduction
+- Format: `0.00%;-0.00%;0.00%`
+- Used in: seems unused
+- Based on: # Sum Less Deduction
 
 ```dax
 DIVIDE(SUM(Sales[Discount]),[# Sum Less Deduction])
@@ -1346,12 +1346,12 @@ DIVIDE(SUM(Sales[Discount]),[# Sum Less Deduction])
 
 ### # Ratio Sum Rebate
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: Less Deduction
-- Định dạng: `0.00%;-0.00%;0.00%`
-- Dùng ở: có vẻ không dùng
-- Dựa trên: # Sum Less Deduction
+- Folder: Less Deduction
+- Format: `0.00%;-0.00%;0.00%`
+- Used in: seems unused
+- Based on: # Sum Less Deduction
 
 ```dax
 DIVIDE(SUM(Sales[Rebates]),[# Sum Less Deduction])
@@ -1359,12 +1359,12 @@ DIVIDE(SUM(Sales[Rebates]),[# Sum Less Deduction])
 
 ### # Ratio Sum Value Return
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: Less Deduction
-- Định dạng: `0.00%;-0.00%;0.00%`
-- Dùng ở: có vẻ không dùng
-- Dựa trên: # Sum Less Deduction
+- Folder: Less Deduction
+- Format: `0.00%;-0.00%;0.00%`
+- Used in: seems unused
+- Based on: # Sum Less Deduction
 
 ```dax
 DIVIDE(SUM(Sales[Value_Return]),[# Sum Less Deduction])
@@ -1372,12 +1372,12 @@ DIVIDE(SUM(Sales[Value_Return]),[# Sum Less Deduction])
 
 ### # Diff Count Orders
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: Order
-- Định dạng: `#,0`
-- Dùng ở: Nhóm hàng / cardVisual
-- Dựa trên: # Count Order, # YoY Count Orders
+- Folder: Order
+- Format: `#,0`
+- Used in: Nhóm hàng / cardVisual
+- Based on: # Count Order, # YoY Count Orders
 
 ```dax
 [# Count Order] - [# YoY Count Orders]
@@ -1385,11 +1385,11 @@ _Chưa có mô tả._
 
 ### # Label Diff Count Orders
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: Order
-- Dùng ở: Khu vực / cardVisual; Khách hàng / cardVisual; Nhà máy / cardVisual; Nhóm hàng / cardVisual; Tổng quan / cardVisual
-- Dựa trên: # Diff Count Orders, # YoY Count Orders
+- Folder: Order
+- Used in: Khu vực / cardVisual; Khách hàng / cardVisual; Nhà máy / cardVisual; Nhóm hàng / cardVisual; Tổng quan / cardVisual
+- Based on: # Diff Count Orders, # YoY Count Orders
 
 ```dax
 VAR up_arrow = UNICHAR(9650)
@@ -1407,12 +1407,12 @@ IF(
 
 ### # YoY Count Orders
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: Order
-- Định dạng: `#,0`
-- Dùng ở: Khu vực / cardVisual; Khách hàng / cardVisual; Nhà máy / cardVisual; Nhóm hàng / cardVisual; Tổng quan / cardVisual
-- Dựa trên: # Count Order, # MaxDate
+- Folder: Order
+- Format: `#,0`
+- Used in: Khu vực / cardVisual; Khách hàng / cardVisual; Nhà máy / cardVisual; Nhóm hàng / cardVisual; Tổng quan / cardVisual
+- Based on: # Count Order, # MaxDate
 
 ```dax
 var YoY_Maxdate = [# MaxDate] -365
@@ -1422,11 +1422,11 @@ CALCULATE([# Count Order], SAMEPERIODLASTYEAR('Date'[Date]), 'Date'[Date] < YoY_
 
 ### Sum Lost Revenue (Churned) PD
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: PD
-- Dùng ở: có vẻ không dùng
-- Dựa trên: Sum Lost Revenue (Churned)
+- Folder: PD
+- Used in: seems unused
+- Based on: Sum Lost Revenue (Churned)
 
 ```dax
 CALCULATE([Sum Lost Revenue (Churned)], PREVIOUSDAY('Date'[Date]))
@@ -1434,11 +1434,11 @@ CALCULATE([Sum Lost Revenue (Churned)], PREVIOUSDAY('Date'[Date]))
 
 ### Sum Lost Revenue (Churned) PM
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: PM
-- Dùng ở: có vẻ không dùng
-- Dựa trên: Sum Lost Revenue (Churned)
+- Folder: PM
+- Used in: seems unused
+- Based on: Sum Lost Revenue (Churned)
 
 ```dax
 CALCULATE([Sum Lost Revenue (Churned)], PREVIOUSMONTH('Date'[Date]))
@@ -1446,12 +1446,12 @@ CALCULATE([Sum Lost Revenue (Churned)], PREVIOUSMONTH('Date'[Date]))
 
 ### # PY Sum Discount
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: PY
-- Định dạng: `#,0.00`
-- Dùng ở: có vẻ không dùng
-- Dựa trên: # Sum Discount
+- Folder: PY
+- Format: `#,0.00`
+- Used in: seems unused
+- Based on: # Sum Discount
 
 ```dax
 CALCULATE([# Sum Discount], PREVIOUSYEAR('Date'[Date]))
@@ -1459,11 +1459,11 @@ CALCULATE([# Sum Discount], PREVIOUSYEAR('Date'[Date]))
 
 ### # PY Sum Less Deduction
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: PY
-- Dùng ở: có vẻ không dùng
-- Dựa trên: # Sum Less Deduction
+- Folder: PY
+- Used in: seems unused
+- Based on: # Sum Less Deduction
 
 ```dax
 CALCULATE([# Sum Less Deduction], PREVIOUSYEAR('Date'[Date]))
@@ -1471,12 +1471,12 @@ CALCULATE([# Sum Less Deduction], PREVIOUSYEAR('Date'[Date]))
 
 ### # PY Sum Net Revenue
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: PY
-- Định dạng: `#,0.00`
-- Dùng ở: Báo cáo / tableEx; Khu vực / cardVisual; Khách hàng / cardVisual; Nhà máy / cardVisual; Nhóm hàng / cardVisual; Nhóm hàng / pivotTable; Tooltip Revenue / cardVisual; Tổng quan / cardVisual
-- Dựa trên: # Sum Net Revenue
+- Folder: PY
+- Format: `#,0.00`
+- Used in: Báo cáo / tableEx; Khu vực / cardVisual; Khách hàng / cardVisual; Nhà máy / cardVisual; Nhóm hàng / cardVisual; Nhóm hàng / pivotTable; Tooltip Revenue / cardVisual; Tổng quan / cardVisual
+- Based on: # Sum Net Revenue
 
 ```dax
 CALCULATE([# Sum Net Revenue], PREVIOUSYEAR('Date'[Date]))
@@ -1484,12 +1484,12 @@ CALCULATE([# Sum Net Revenue], PREVIOUSYEAR('Date'[Date]))
 
 ### # PY Sum Rebate
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: PY
-- Định dạng: `0.00`
-- Dùng ở: có vẻ không dùng
-- Dựa trên: # Sum Rebate
+- Folder: PY
+- Format: `0.00`
+- Used in: seems unused
+- Based on: # Sum Rebate
 
 ```dax
 CALCULATE([# Sum Rebate], PREVIOUSYEAR('Date'[Date]))
@@ -1497,12 +1497,12 @@ CALCULATE([# Sum Rebate], PREVIOUSYEAR('Date'[Date]))
 
 ### # PY Sum Value Return
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: PY
-- Định dạng: `#,0.00`
-- Dùng ở: Nhóm hàng / cardVisual
-- Dựa trên: # Sum Value Return
+- Folder: PY
+- Format: `#,0.00`
+- Used in: Nhóm hàng / cardVisual
+- Based on: # Sum Value Return
 
 ```dax
 CALCULATE([# Sum Value Return], PREVIOUSYEAR('Date'[Date]))
@@ -1510,11 +1510,11 @@ CALCULATE([# Sum Value Return], PREVIOUSYEAR('Date'[Date]))
 
 ### Sum Lost Revenue (Churned) PY
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: PY
-- Dùng ở: có vẻ không dùng
-- Dựa trên: Sum Lost Revenue (Churned)
+- Folder: PY
+- Used in: seems unused
+- Based on: Sum Lost Revenue (Churned)
 
 ```dax
 CALCULATE([Sum Lost Revenue (Churned)], PREVIOUSYEAR('Date'[Date]))
@@ -1522,12 +1522,12 @@ CALCULATE([Sum Lost Revenue (Churned)], PREVIOUSYEAR('Date'[Date]))
 
 ### # Diff PY Sum Discount
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: PY Diff
-- Định dạng: `#,0.00`
-- Dùng ở: có vẻ không dùng
-- Dựa trên: # PY Sum Discount, # Sum Discount
+- Folder: PY Diff
+- Format: `#,0.00`
+- Used in: seems unused
+- Based on: # PY Sum Discount, # Sum Discount
 
 ```dax
 [# Sum Discount] - [# PY Sum Discount]
@@ -1535,11 +1535,11 @@ _Chưa có mô tả._
 
 ### # Diff PY Sum Less Deduction
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: PY Diff
-- Dùng ở: có vẻ không dùng
-- Dựa trên: # PY Sum Less Deduction, # Sum Less Deduction
+- Folder: PY Diff
+- Used in: seems unused
+- Based on: # PY Sum Less Deduction, # Sum Less Deduction
 
 ```dax
 [# Sum Less Deduction] - [# PY Sum Less Deduction]
@@ -1547,12 +1547,12 @@ _Chưa có mô tả._
 
 ### # Diff PY Sum Net Revenue
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: PY Diff
-- Định dạng: `#,0.00`
-- Dùng ở: Báo cáo / tableEx; Khu vực / cardVisual; Khách hàng / cardVisual; Nhà máy / cardVisual; Nhóm hàng / pivotTable; Tổng quan / cardVisual
-- Dựa trên: # PY Sum Net Revenue, # Sum Net Revenue
+- Folder: PY Diff
+- Format: `#,0.00`
+- Used in: Báo cáo / tableEx; Khu vực / cardVisual; Khách hàng / cardVisual; Nhà máy / cardVisual; Nhóm hàng / pivotTable; Tổng quan / cardVisual
+- Based on: # PY Sum Net Revenue, # Sum Net Revenue
 
 ```dax
 [# Sum Net Revenue] - [# PY Sum Net Revenue]
@@ -1560,12 +1560,12 @@ _Chưa có mô tả._
 
 ### # Diff PY Sum Rebate
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: PY Diff
-- Định dạng: `0.00`
-- Dùng ở: có vẻ không dùng
-- Dựa trên: # PY Sum Rebate, # Sum Rebate
+- Folder: PY Diff
+- Format: `0.00`
+- Used in: seems unused
+- Based on: # PY Sum Rebate, # Sum Rebate
 
 ```dax
 [# Sum Rebate] - [# PY Sum Rebate]
@@ -1573,12 +1573,12 @@ _Chưa có mô tả._
 
 ### # Diff PY Sum Value Return
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: PY Diff
-- Định dạng: `#,0.00`
-- Dùng ở: Nhóm hàng / cardVisual
-- Dựa trên: # PY Sum Value Return, # Sum Value Return
+- Folder: PY Diff
+- Format: `#,0.00`
+- Used in: Nhóm hàng / cardVisual
+- Based on: # PY Sum Value Return, # Sum Value Return
 
 ```dax
 [# Sum Value Return] - [# PY Sum Value Return]
@@ -1586,12 +1586,12 @@ _Chưa có mô tả._
 
 ### # Label Diff PY Sum Discount
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: PY Label
-- Định dạng: `Text`
-- Dùng ở: có vẻ không dùng
-- Dựa trên: # Diff PY Sum Discount, # PY Sum Discount
+- Folder: PY Label
+- Format: `Text`
+- Used in: seems unused
+- Based on: # Diff PY Sum Discount, # PY Sum Discount
 
 ```dax
 VAR up_arrow = UNICHAR(9650)
@@ -1609,12 +1609,12 @@ VAR up_arrow = UNICHAR(9650)
 
 ### # Label Diff PY Sum Less Deduction
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: PY Label
-- Định dạng: `Text`
-- Dùng ở: có vẻ không dùng
-- Dựa trên: # Diff PY Sum Less Deduction, # PY Sum Less Deduction
+- Folder: PY Label
+- Format: `Text`
+- Used in: seems unused
+- Based on: # Diff PY Sum Less Deduction, # PY Sum Less Deduction
 
 ```dax
 VAR up_arrow = UNICHAR(9650)
@@ -1632,12 +1632,12 @@ VAR up_arrow = UNICHAR(9650)
 
 ### # Label Diff PY Sum Net Revenue
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: PY Label
-- Định dạng: `Text`
-- Dùng ở: Báo cáo / tableEx; Khu vực / cardVisual; Khách hàng / cardVisual; Nhà máy / cardVisual; Nhóm hàng / cardVisual; Nhóm hàng / pivotTable; Tổng quan / cardVisual
-- Dựa trên: # Diff PY Sum Net Revenue, # PY Sum Net Revenue
+- Folder: PY Label
+- Format: `Text`
+- Used in: Báo cáo / tableEx; Khu vực / cardVisual; Khách hàng / cardVisual; Nhà máy / cardVisual; Nhóm hàng / cardVisual; Nhóm hàng / pivotTable; Tổng quan / cardVisual
+- Based on: # Diff PY Sum Net Revenue, # PY Sum Net Revenue
 
 ```dax
 VAR up_arrow = UNICHAR(9650)
@@ -1655,12 +1655,12 @@ VAR up_arrow = UNICHAR(9650)
 
 ### # Label Diff PY Sum Rebate
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: PY Label
-- Định dạng: `Text`
-- Dùng ở: có vẻ không dùng
-- Dựa trên: # Diff PY Sum Rebate, # PY Sum Rebate
+- Folder: PY Label
+- Format: `Text`
+- Used in: seems unused
+- Based on: # Diff PY Sum Rebate, # PY Sum Rebate
 
 ```dax
 VAR up_arrow = UNICHAR(9650)
@@ -1678,12 +1678,12 @@ VAR up_arrow = UNICHAR(9650)
 
 ### # Label Diff PY Sum Value Return
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: PY Label
-- Định dạng: `Text`
-- Dùng ở: Nhóm hàng / cardVisual
-- Dựa trên: # Diff PY Sum Value Return, # PY Sum Value Return
+- Folder: PY Label
+- Format: `Text`
+- Used in: Nhóm hàng / cardVisual
+- Based on: # Diff PY Sum Value Return, # PY Sum Value Return
 
 ```dax
 VAR up_arrow = UNICHAR(9650)
@@ -1701,11 +1701,11 @@ VAR up_arrow = UNICHAR(9650)
 
 ### # Pareto Measure Rank
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: Pareto
-- Dùng ở: có vẻ không dùng
-- Dựa trên: # Chosen Object
+- Folder: Pareto
+- Used in: seems unused
+- Based on: # Chosen Object
 
 ```dax
 [# Chosen Object]
@@ -1713,11 +1713,11 @@ _Chưa có mô tả._
 
 ### # Max Sum Revenue
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: Plan
-- Định dạng: `0.00`
-- Dùng ở: Khách hàng / lineClusteredColumnComboChart
+- Folder: Plan
+- Format: `0.00`
+- Used in: Khách hàng / lineClusteredColumnComboChart
 
 ```dax
 SUM(DataPlan[Doanh thu tăng trưởng])
@@ -1725,10 +1725,10 @@ SUM(DataPlan[Doanh thu tăng trưởng])
 
 ### # Min Sum Revenue
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: Plan
-- Dùng ở: có vẻ không dùng
+- Folder: Plan
+- Used in: seems unused
 
 ```dax
 SUM(DataPlan[Doanh thu bảo toàn])
@@ -1736,11 +1736,11 @@ SUM(DataPlan[Doanh thu bảo toàn])
 
 ### # Sum Discount
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: Sum
-- Định dạng: `#,0.00`
-- Dùng ở: có vẻ không dùng
+- Folder: Sum
+- Format: `#,0.00`
+- Used in: seems unused
 
 ```dax
 SUM(Sales[Discount])
@@ -1748,11 +1748,11 @@ SUM(Sales[Discount])
 
 ### # Sum Less Deduction
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: Sum
-- Dùng ở: có vẻ không dùng
-- Dựa trên: # Sum Discount, # Sum Rebate, # Sum Value Return
+- Folder: Sum
+- Used in: seems unused
+- Based on: # Sum Discount, # Sum Rebate, # Sum Value Return
 
 ```dax
 [# Sum Rebate] + [# Sum Discount] + [# Sum Value Return]
@@ -1760,11 +1760,11 @@ _Chưa có mô tả._
 
 ### # Sum Net Revenue
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: Sum
-- Định dạng: `#,0.00`
-- Dùng ở: Báo cáo / tableEx; Khu vực / cardVisual; Khu vực / clusteredBarChart; Khu vực / shapeMap; Khu vực / tableEx; Khách hàng / cardVisual; Khách hàng / clusteredBarChart; Khách hàng / lineChart; Khách hàng / lineClusteredColumnComboChart; Khách hàng / tableEx; Nhà máy / barChart; Nhà máy / cardVisual; Nhà máy / clusteredBarChart; Nhà máy / lineChart; Nhà máy / pieChart; Nhà máy / tableEx; Nhóm hàng / cardVisual; Nhóm hàng / lineChart; Nhóm hàng / pivotTable; Nhóm hàng / tableEx; Nhóm hàng / treemap; Phạm vi hiện diện / cardVisual; Phạm vi hiện diện / pivotTable; Phạm vi hiện diện / shapeMap; Tooltip Revenue / cardVisual; Tổng quan / cardVisual; Tổng quan / clusteredBarChart; Tổng quan / lineChart; Tổng quan / treemap
+- Folder: Sum
+- Format: `#,0.00`
+- Used in: Báo cáo / tableEx; Khu vực / cardVisual; Khu vực / clusteredBarChart; Khu vực / shapeMap; Khu vực / tableEx; Khách hàng / cardVisual; Khách hàng / clusteredBarChart; Khách hàng / lineChart; Khách hàng / lineClusteredColumnComboChart; Khách hàng / tableEx; Nhà máy / barChart; Nhà máy / cardVisual; Nhà máy / clusteredBarChart; Nhà máy / lineChart; Nhà máy / pieChart; Nhà máy / tableEx; Nhóm hàng / cardVisual; Nhóm hàng / lineChart; Nhóm hàng / pivotTable; Nhóm hàng / tableEx; Nhóm hàng / treemap; Phạm vi hiện diện / cardVisual; Phạm vi hiện diện / pivotTable; Phạm vi hiện diện / shapeMap; Tooltip Revenue / cardVisual; Tổng quan / cardVisual; Tổng quan / clusteredBarChart; Tổng quan / lineChart; Tổng quan / treemap
 
 ```dax
 SUM(Sales[Net_Revenue])
@@ -1772,11 +1772,11 @@ SUM(Sales[Net_Revenue])
 
 ### # Sum Net Revenue New Customer
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: Sum
-- Dùng ở: Khách mới & rời bỏ / cardVisual; Khách mới & rời bỏ / pivotTable
-- Dựa trên: # Sum Net Revenue
+- Folder: Sum
+- Used in: Khách mới & rời bỏ / cardVisual; Khách mới & rời bỏ / pivotTable
+- Based on: # Sum Net Revenue
 
 ```dax
 var _year = SELECTEDVALUE('Date'[Year])
@@ -1786,11 +1786,11 @@ CALCULATE([# Sum Net Revenue],Customers[Year_Start] = _year)
 
 ### # Sum Rebate
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: Sum
-- Định dạng: `0.00`
-- Dùng ở: gián tiếp
+- Folder: Sum
+- Format: `0.00`
+- Used in: indirectly
 
 ```dax
 SUM(Sales[Rebates])
@@ -1798,11 +1798,11 @@ SUM(Sales[Rebates])
 
 ### # Sum Revenue
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: Sum
-- Định dạng: `#,0.00`
-- Dùng ở: gián tiếp
+- Folder: Sum
+- Format: `#,0.00`
+- Used in: indirectly
 
 ```dax
 SUM(Sales[TotalAmount])
@@ -1810,11 +1810,11 @@ SUM(Sales[TotalAmount])
 
 ### # Sum Value Return
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: Sum
-- Định dạng: `#,0.00`
-- Dùng ở: Nhóm hàng / cardVisual; Tổng quan / cardVisual
+- Folder: Sum
+- Format: `#,0.00`
+- Used in: Nhóm hàng / cardVisual; Tổng quan / cardVisual
 
 ```dax
 SUM(Sales[Value_Return])
@@ -1822,11 +1822,11 @@ SUM(Sales[Value_Return])
 
 ### Sum Lost Revenue (Churned)
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: Sum
-- Dùng ở: Khách mới & rời bỏ / cardVisual; Khách mới & rời bỏ / pivotTable
-- Dựa trên: # Sum Net Revenue
+- Folder: Sum
+- Used in: Khách mới & rời bỏ / cardVisual; Khách mới & rời bỏ / pivotTable
+- Based on: # Sum Net Revenue
 
 ```dax
 VAR _Y = SELECTEDVALUE ( 'Date'[Year] )
@@ -1854,12 +1854,12 @@ CALCULATE (
 
 ### # YoY Count Customers
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: YoY
-- Định dạng: `#,0`
-- Dùng ở: Khu vực / cardVisual; Khách hàng / cardVisual; Nhà máy / cardVisual; Nhóm hàng / cardVisual; Tổng quan / cardVisual
-- Dựa trên: # Count Customer, # MaxDate
+- Folder: YoY
+- Format: `#,0`
+- Used in: Khu vực / cardVisual; Khách hàng / cardVisual; Nhà máy / cardVisual; Nhóm hàng / cardVisual; Tổng quan / cardVisual
+- Based on: # Count Customer, # MaxDate
 
 ```dax
 var YoY_Maxdate = [# MaxDate]
@@ -1870,12 +1870,12 @@ FILTER(SAMEPERIODLASTYEAR('Date'[Date]),'Date'[Date] <  YoY_Maxdate -365))
 
 ### # YoY Count Province
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: YoY
-- Định dạng: `#,0.00`
-- Dùng ở: có vẻ không dùng
-- Dựa trên: # Count Province, # MaxDate
+- Folder: YoY
+- Format: `#,0.00`
+- Used in: seems unused
+- Based on: # Count Province, # MaxDate
 
 ```dax
 var YoY_Maxdate = [# MaxDate]-365
@@ -1885,11 +1885,11 @@ CALCULATE([# Count Province], SAMEPERIODLASTYEAR('Date'[Date]), 'Date'[Date] < Y
 
 ### # YoY Sum Less Deduction
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: YoY
-- Dùng ở: có vẻ không dùng
-- Dựa trên: # MaxDate, # Sum Less Deduction
+- Folder: YoY
+- Used in: seems unused
+- Based on: # MaxDate, # Sum Less Deduction
 
 ```dax
 var YoY_Maxdate = [# MaxDate]-365 
@@ -1904,12 +1904,12 @@ CALCULATE([# Sum Less Deduction],
 
 ### # YoY Sum Net Revenue
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: YoY
-- Định dạng: `#,0.00`
-- Dùng ở: Báo cáo / tableEx; Khu vực / cardVisual; Khu vực / clusteredBarChart; Khách hàng / cardVisual; Khách hàng / lineChart; Nhà máy / cardVisual; Nhà máy / lineChart; Nhóm hàng / cardVisual; Nhóm hàng / lineChart; Nhóm hàng / pivotTable; Tooltip Revenue / cardVisual; Tổng quan / cardVisual; Tổng quan / clusteredBarChart; Tổng quan / lineChart; Tổng quan / treemap
-- Dựa trên: # MaxDate, # Sum Net Revenue
+- Folder: YoY
+- Format: `#,0.00`
+- Used in: Báo cáo / tableEx; Khu vực / cardVisual; Khu vực / clusteredBarChart; Khách hàng / cardVisual; Khách hàng / lineChart; Nhà máy / cardVisual; Nhà máy / lineChart; Nhóm hàng / cardVisual; Nhóm hàng / lineChart; Nhóm hàng / pivotTable; Tooltip Revenue / cardVisual; Tổng quan / cardVisual; Tổng quan / clusteredBarChart; Tổng quan / lineChart; Tổng quan / treemap
+- Based on: # MaxDate, # Sum Net Revenue
 
 ```dax
 var YoY_Maxdate = [# MaxDate]-365
@@ -1921,12 +1921,12 @@ CALCULATE([# Sum Net Revenue],
 
 ### # YoY Sum Rebate
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: YoY
-- Định dạng: `#,0.00`
-- Dùng ở: có vẻ không dùng
-- Dựa trên: # MaxDate, # Sum Rebate
+- Folder: YoY
+- Format: `#,0.00`
+- Used in: seems unused
+- Based on: # MaxDate, # Sum Rebate
 
 ```dax
 var YoY_Maxdate = [# MaxDate]-365
@@ -1940,12 +1940,12 @@ CALCULATE([# Sum Rebate],
 
 ### # YoY Sum Revenue
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: YoY
-- Định dạng: `#,0.00`
-- Dùng ở: Khách hàng / lineClusteredColumnComboChart
-- Dựa trên: # MaxDate, # Sum Revenue
+- Folder: YoY
+- Format: `#,0.00`
+- Used in: Khách hàng / lineClusteredColumnComboChart
+- Based on: # MaxDate, # Sum Revenue
 
 ```dax
 var YoY_Maxdate = [# MaxDate]-365
@@ -1960,11 +1960,11 @@ CALCULATE([# Sum Revenue],
 
 ### Sum Lost Revenue (Churned) YoY
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: YoY
-- Dùng ở: Khách mới & rời bỏ / pivotTable
-- Dựa trên: Sum Lost Revenue (Churned)
+- Folder: YoY
+- Used in: Khách mới & rời bỏ / pivotTable
+- Based on: Sum Lost Revenue (Churned)
 
 ```dax
 CALCULATE([Sum Lost Revenue (Churned)], SAMEPERIODLASTYEAR('Date'[Date]))
@@ -1972,12 +1972,12 @@ CALCULATE([Sum Lost Revenue (Churned)], SAMEPERIODLASTYEAR('Date'[Date]))
 
 ### % planing label
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: planing
-- Định dạng: `0.00%;-0.00%;0.00%`
-- Dùng ở: Báo cáo / tableEx; Khu vực / cardVisual; Khách hàng / cardVisual; Nhà máy / cardVisual; Tổng quan / cardVisual
-- Dựa trên: # Sum Net Revenue, Sum Planing Net_Revenue
+- Folder: planing
+- Format: `0.00%;-0.00%;0.00%`
+- Used in: Báo cáo / tableEx; Khu vực / cardVisual; Khách hàng / cardVisual; Nhà máy / cardVisual; Tổng quan / cardVisual
+- Based on: # Sum Net Revenue, Sum Planing Net_Revenue
 
 ```dax
 DIVIDE([# Sum Net Revenue],[Sum Planing Net_Revenue])
@@ -1985,11 +1985,11 @@ DIVIDE([# Sum Net Revenue],[Sum Planing Net_Revenue])
 
 ### Sum Net Revenue Planning vs Actual
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: planing
-- Dùng ở: Báo cáo / tableEx; Khu vực / cardVisual; Khách hàng / cardVisual; Nhà máy / cardVisual; Tổng quan / cardVisual
-- Dựa trên: # Sum Net Revenue, Sum Planing Net_Revenue
+- Folder: planing
+- Used in: Báo cáo / tableEx; Khu vực / cardVisual; Khách hàng / cardVisual; Nhà máy / cardVisual; Tổng quan / cardVisual
+- Based on: # Sum Net Revenue, Sum Planing Net_Revenue
 
 ```dax
 [# Sum Net Revenue]- [Sum Planing Net_Revenue]
@@ -1997,11 +1997,11 @@ _Chưa có mô tả._
 
 ### Sum Planing Net_Revenue
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: planing
-- Định dạng: `#,0.00`
-- Dùng ở: Báo cáo / tableEx; Khu vực / cardVisual; Khách hàng / cardVisual; Nhà máy / cardVisual; Tổng quan / cardVisual
+- Folder: planing
+- Format: `#,0.00`
+- Used in: Báo cáo / tableEx; Khu vực / cardVisual; Khách hàng / cardVisual; Nhà máy / cardVisual; Tổng quan / cardVisual
 
 ```dax
 SUM(fact_planning[planinng_net_revenue])
@@ -2011,10 +2011,10 @@ SUM(fact_planning[planinng_net_revenue])
 
 ### # Chosen Object
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: Dynanamic
-- Dùng ở: có vẻ không dùng
+- Folder: Dynanamic
+- Used in: seems unused
 
 ```dax
 SELECTEDVALUE('Parameter Objects'[Objects Parameter Fields])
@@ -2022,11 +2022,11 @@ SELECTEDVALUE('Parameter Objects'[Objects Parameter Fields])
 
 ### # DynamicMeasure
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: Dynanamic
-- Dùng ở: có vẻ không dùng
-- Dựa trên: # Measure Title, # Sum Net Revenue, # Sum Revenue
+- Folder: Dynanamic
+- Used in: seems unused
+- Based on: # Measure Title, # Sum Net Revenue, # Sum Revenue
 
 ```dax
 VAR SelectedMeas = [# Measure Title]
@@ -2041,12 +2041,12 @@ Result
 
 ### # DynamicPareto
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: Dynanamic
-- Định dạng: `0.00%;-0.00%;0.00%`
-- Dùng ở: có vẻ không dùng
-- Dựa trên: # DynamicPareto_Brand, # DynamicPareto_Customer, # DynamicPareto_ProductName, # DynamicPareto_Province
+- Folder: Dynanamic
+- Format: `0.00%;-0.00%;0.00%`
+- Used in: seems unused
+- Based on: # DynamicPareto_Brand, # DynamicPareto_Customer, # DynamicPareto_ProductName, # DynamicPareto_Province
 
 ```dax
 VAR SelectedDim = SELECTEDVALUE( 'Parameter Objects'[Objects Parameter Fields] )
@@ -2064,11 +2064,11 @@ Result
 
 ### # DynamicPareto_Brand
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: Dynanamic
-- Dùng ở: có vẻ không dùng
-- Dựa trên: # DynamicMeasure
+- Folder: Dynanamic
+- Used in: seems unused
+- Based on: # DynamicMeasure
 
 ```dax
 VAR Outer = ADDCOLUMNS( VALUES( Products[Brand] ), "OuterValue" , [# DynamicMeasure] )
@@ -2093,11 +2093,11 @@ Result
 
 ### # DynamicPareto_Customer
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: Dynanamic
-- Dùng ở: có vẻ không dùng
-- Dựa trên: # DynamicMeasure
+- Folder: Dynanamic
+- Used in: seems unused
+- Based on: # DynamicMeasure
 
 ```dax
 VAR Outer = ADDCOLUMNS( VALUES( Customers[CustomerName] ), "OuterValue" , [# DynamicMeasure] )
@@ -2122,11 +2122,11 @@ Result
 
 ### # DynamicPareto_ProductName
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: Dynanamic
-- Dùng ở: có vẻ không dùng
-- Dựa trên: # DynamicMeasure
+- Folder: Dynanamic
+- Used in: seems unused
+- Based on: # DynamicMeasure
 
 ```dax
 VAR Outer = ADDCOLUMNS( VALUES( Products[ProductName] ), "OuterValue" , [# DynamicMeasure] )
@@ -2151,12 +2151,12 @@ Result
 
 ### # DynamicPareto_Province
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: Dynanamic
-- Định dạng: `0.00%;-0.00%;0.00%`
-- Dùng ở: có vẻ không dùng
-- Dựa trên: # DynamicMeasure
+- Folder: Dynanamic
+- Format: `0.00%;-0.00%;0.00%`
+- Used in: seems unused
+- Based on: # DynamicMeasure
 
 ```dax
 VAR Outer = ADDCOLUMNS( VALUES( Provinces[Province] ), "OuterValue" , [# DynamicMeasure] )
@@ -2181,12 +2181,12 @@ Result
 
 ### # DynamicPercent
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: Dynanamic
-- Định dạng: `0.00%;-0.00%;0.00%`
-- Dùng ở: có vẻ không dùng
-- Dựa trên: # DynamicPercent_Brand, # DynamicPercent_Customer, # DynamicPercent_ProductName, # DynamicPercent_Province
+- Folder: Dynanamic
+- Format: `0.00%;-0.00%;0.00%`
+- Used in: seems unused
+- Based on: # DynamicPercent_Brand, # DynamicPercent_Customer, # DynamicPercent_ProductName, # DynamicPercent_Province
 
 ```dax
 VAR SelectedDim = SELECTEDVALUE( 'Parameter Objects'[Objects Parameter Fields] )
@@ -2204,11 +2204,11 @@ Result
 
 ### # DynamicPercent_Brand
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: Dynanamic
-- Dùng ở: có vẻ không dùng
-- Dựa trên: # DynamicMeasure
+- Folder: Dynanamic
+- Used in: seems unused
+- Based on: # DynamicMeasure
 
 ```dax
 VAR Outer = ADDCOLUMNS( VALUES( Products[ProductName] ), "OuterValue" , [# DynamicMeasure] )
@@ -2224,11 +2224,11 @@ Result
 
 ### # DynamicPercent_Customer
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: Dynanamic
-- Dùng ở: có vẻ không dùng
-- Dựa trên: # DynamicMeasure
+- Folder: Dynanamic
+- Used in: seems unused
+- Based on: # DynamicMeasure
 
 ```dax
 VAR Outer = ADDCOLUMNS( VALUES( Products[ProductName] ), "OuterValue" , [# DynamicMeasure] )
@@ -2244,11 +2244,11 @@ Result
 
 ### # DynamicPercent_ProductName
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: Dynanamic
-- Dùng ở: có vẻ không dùng
-- Dựa trên: # DynamicMeasure
+- Folder: Dynanamic
+- Used in: seems unused
+- Based on: # DynamicMeasure
 
 ```dax
 VAR Outer = ADDCOLUMNS( VALUES( Products[ProductName] ), "OuterValue" , [# DynamicMeasure] )
@@ -2264,11 +2264,11 @@ Result
 
 ### # DynamicPercent_Province
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: Dynanamic
-- Dùng ở: có vẻ không dùng
-- Dựa trên: # DynamicMeasure
+- Folder: Dynanamic
+- Used in: seems unused
+- Based on: # DynamicMeasure
 
 ```dax
 VAR Outer = ADDCOLUMNS( VALUES( Products[ProductName] ), "OuterValue" , [# DynamicMeasure] )
@@ -2284,12 +2284,12 @@ Result
 
 ### # DynamicRank
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: Dynanamic
-- Định dạng: `0`
-- Dùng ở: có vẻ không dùng
-- Dựa trên: # DynamicRank_Brand, # DynamicRank_Customer, # DynamicRank_ProductName, # DynamicRank_Province
+- Folder: Dynanamic
+- Format: `0`
+- Used in: seems unused
+- Based on: # DynamicRank_Brand, # DynamicRank_Customer, # DynamicRank_ProductName, # DynamicRank_Province
 
 ```dax
 VAR SelectedDim = SELECTEDVALUE( 'Parameter Objects'[Objects Parameter Fields] )
@@ -2307,11 +2307,11 @@ Result
 
 ### # DynamicRank_Brand
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: Dynanamic
-- Dùng ở: có vẻ không dùng
-- Dựa trên: # DynamicMeasure
+- Folder: Dynanamic
+- Used in: seems unused
+- Based on: # DynamicMeasure
 
 ```dax
 VAR Result =
@@ -2326,11 +2326,11 @@ Result
 
 ### # DynamicRank_Customer
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: Dynanamic
-- Dùng ở: có vẻ không dùng
-- Dựa trên: # DynamicMeasure
+- Folder: Dynanamic
+- Used in: seems unused
+- Based on: # DynamicMeasure
 
 ```dax
 VAR Outer = ADDCOLUMNS( VALUES( Customers[CustomerName] ), "OuterValue" , [# DynamicMeasure] )
@@ -2347,11 +2347,11 @@ Result
 
 ### # DynamicRank_ProductName
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: Dynanamic
-- Dùng ở: có vẻ không dùng
-- Dựa trên: # DynamicMeasure
+- Folder: Dynanamic
+- Used in: seems unused
+- Based on: # DynamicMeasure
 
 ```dax
 VAR Result =
@@ -2366,11 +2366,11 @@ Result
 
 ### # DynamicRank_Province
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: Dynanamic
-- Dùng ở: có vẻ không dùng
-- Dựa trên: # DynamicMeasure
+- Folder: Dynanamic
+- Used in: seems unused
+- Based on: # DynamicMeasure
 
 ```dax
 VAR Result =
@@ -2385,10 +2385,10 @@ Result
 
 ### # Measure Title
 
-_Chưa có mô tả._
+_No description._
 
-- Thư mục: Revenue
-- Dùng ở: có vẻ không dùng
+- Folder: Revenue
+- Used in: seems unused
 
 ```dax
 SELECTEDVALUE('Parameter Measure'[Chosen Name])

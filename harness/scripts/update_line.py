@@ -1,6 +1,6 @@
 """Show up to which day the data goes, between the header and the content of every page (rule D1).
 
-  "Dữ liệu mới nhất: 24/12/2026 (2 ngày trước)"
+  "Latest data: 24/12/2026 (2 days ago)"
 
 Usage:
   python harness/scripts/update_line.py <Name.Report>             # preview: measures and pages
@@ -46,7 +46,7 @@ WHOLE_NUMBER = {"int64", "integer", "whole number"}
 def split_column(reference: str) -> Tuple[str, str]:
     match = re.fullmatch(r"\s*'?([^'\[]+?)'?\s*\[([^\]]+)\]\s*", reference)
     if not match:
-        raise ConfigError(f"updateLine: {reference} không đúng dạng Table[Column]")
+        raise ConfigError(f"updateLine: {reference} is not written as Table[Column]")
     return match[1], match[2]
 
 
@@ -58,7 +58,7 @@ def measure_dax(line: Dict[str, Any], model: Dict[str, Any], language: Optional[
         table, column = split_column(reference)
         kind = types.get((table.lower(), column.lower()))
         if kind is None:
-            raise ConfigError(f"updateLine: model không có cột {reference}")
+            raise ConfigError(f"updateLine: the model has no column {reference}")
         last = f"CALCULATE(MAX('{table}'[{column}]), REMOVEFILTERS())"
         if kind in WHOLE_NUMBER:
             last = f"VAR k = {last} RETURN IF(k, DATE(INT(k / 10000), MOD(INT(k / 100), 100), MOD(k, 100)))"
@@ -91,7 +91,7 @@ def plan_measures(lines: List[Dict[str, Any]], model: Dict[str, Any], config: Pr
         exists = (table.lower(), name.lower()) in known
         if not line.get("dates"):
             if not exists:
-                raise ConfigError(f"updateLine: chưa có measure {line['measure']}; khai báo dates để tạo")
+                raise ConfigError(f"updateLine: there is no measure {line['measure']}; set dates to create it")
             continue
         measures.append({
             "tableName": table, "name": name, "action": "skip" if exists else "create", "creationStep": 1,
@@ -143,10 +143,10 @@ def place_line(page_dir: Path, page: Dict[str, Any], config: ProjectConfig) -> T
     shown = [i for i in items if "visual" in i.data and not i.data.get("isHidden")]
     lines = [i for i in shown if len(i.fields) == 1 and i.fields[0] in config.update_measures()]
     if not any(i.fields and i.type not in FILTER_TYPES for i in shown if i not in lines):
-        return None, "chưa có dữ liệu trên trang"
+        return None, "no data on the page yet"
     line = line_for(page["displayName"], settings["lines"])
     if line is None:
-        return None, "chưa khai báo dòng cập nhật cho trang này"
+        return None, "no update line is set for this page"
     size = {**DEFAULTS["fontSizes"], **config["fontSizes"]}["updateText"] or DEFAULTS["fontSizes"]["updateText"]
     visual = line_visual(line["measure"], settings["corner"], size, config["fontFamily"], config["cardColors"]["neutral"])
     z = max((int(i.position.get("z", 0)) for i in items), default=0) + 1
@@ -166,7 +166,7 @@ def place_line(page_dir: Path, page: Dict[str, Any], config: ProjectConfig) -> T
         if (other is not item and other not in lines and other.free and other.type not in BACKGROUND_TYPES
                 and min(x + width, p["x"] + p["width"]) - max(x, p["x"]) > 1
                 and min(y + height, p["y"] + p["height"]) - max(y, p["y"]) > 1):
-            return None, f"chỗ đó đang có {other.type}; đổi corner, y hoặc width trong updateLine"
+            return None, f"there is a {other.type} in that place; change corner, y or width in updateLine"
     return item, ""
 
 
@@ -186,44 +186,44 @@ def main() -> int:
         backup = Backup("update_line", config, [args.report])
         lines = {**DEFAULTS["updateLine"], **config["updateLine"]}["lines"]
         if not lines:
-            raise ConfigError("chưa khai báo updateLine.lines trong harness.json")
+            raise ConfigError("updateLine.lines is not set in harness.json")
         model = json.loads(args.model.read_text(encoding="utf-8"))
         plan = plan_measures(lines, model, config)
         new = [m for m in plan["measures"] if m["action"] == "create"]
         if args.measures:
             if not new:
-                print("Các measure đã có.")
+                print("The measures already exist.")
                 return 0
             with PowerBIMCPClient(readonly=False) as client:
                 connect_to_model(client, target_name=config["reportName"], wait_seconds=15)
                 validate_plan_dax_via_mcp(client, plan)
                 apply_plan_via_mcp(client, plan)
-            print(f"Đã tạo {len(new)} measure. Nhấn Ctrl+S trong Power BI Desktop, chạy lại extract_model.py rồi --apply.")
+            print(f"Created {len(new)} measures. Press Ctrl+S in Power BI Desktop, run extract_model.py again, then --apply.")
             return 0
         if new and args.apply:
-            raise ConfigError(f"chưa có measure {', '.join(m['name'] for m in new)}; chạy --measures trước")
+            raise ConfigError(f"there is no measure {', '.join(m['name'] for m in new)}; run --measures first")
         for measure in new:
-            print(f"Measure mới {measure['tableName']}[{measure['name']}]:\n{measure['expression']}\n")
+            print(f"New measure {measure['tableName']}[{measure['name']}]:\n{measure['expression']}\n")
         pages = sorted((args.report / "definition" / "pages").glob("*/page.json"))
         if not pages:
-            raise ValueError("không tìm thấy trang nào; cần thư mục .Report ở định dạng PBIR")
+            raise ValueError("no page found; a .Report folder in PBIR format is needed")
         total = 0
         for path in pages:
             page = json.loads(path.read_text(encoding="utf-8-sig"))
             item, reason = place_line(path.parent, page, config)
             if reason:
-                print(f"  NHẮC {page['displayName']}: bỏ qua, {reason}")
+                print(f"  WARN {page['displayName']}: skipped, {reason}")
             if item is None or item.data == item.original:
                 continue
             total += 1
-            print(f"  {page['displayName']}: {'thêm' if item.original is None else 'sửa'} dòng cập nhật")
+            print(f"  {page['displayName']}: update line {'added' if item.original is None else 'changed'}")
             if args.apply:
                 backup.write(item.path, json.dumps(item.data, indent=2, ensure_ascii=False) + "\n")
                 order_page(path.parent, backup)
     except (OSError, ConfigError, ValueError, KeyError, RuntimeError) as error:
-        print(f"Không thêm được dòng cập nhật: {error}", file=sys.stderr)
+        print(f"Could not add the update line: {error}", file=sys.stderr)
         return 2
-    print(f"{'Đã ghi' if args.apply else 'Mới xem trước, chưa ghi:'} {total} trang.")
+    print(f"{'Written:' if args.apply else 'Preview only, not written:'} {total} pages.")
     if backup.message():
         print(backup.message())
     if args.apply and total and config["autoReload"]:

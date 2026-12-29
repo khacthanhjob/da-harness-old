@@ -142,7 +142,7 @@ def main() -> int:
         backup = Backup("fit_tables", config, [args.report])
         files = sorted((args.report / "definition" / "pages").glob("*/visuals/*/visual.json"))
         if not files:
-            raise ValueError("không tìm thấy visual nào; cần thư mục .Report ở định dạng PBIR")
+            raise ValueError("no visual found; a .Report folder in PBIR format is needed")
         total = 0
         for path in files:
             text = path.read_bytes().decode("utf-8-sig")
@@ -160,10 +160,10 @@ def main() -> int:
             page = json.loads((path.parents[2] / "page.json").read_text(encoding="utf-8-sig"))["displayName"]
             needed = sum(c.width for c in fit.columns)
             print(f"  {page} / {path.parent.name}: " + {
-                "": "giãn cột cho đầy khung" + (f"; vẫn thừa {spare:.0f} px, nên thu hẹp khung" if spare else ""),
-                "wide": f"cần khoảng {needed:.0f} px, khung có {fit.room:.0f} px; chia lại độ rộng cột",
-                "crowded": f"quá nhiều cột cho khung {fit.room:.0f} px; hãy bớt cột hoặc nới rộng bảng",
-                "open": "có trường trải theo cột nên bảng rộng theo dữ liệu; hãy chuyển trường đó sang hàng",
+                "": "widen the columns to fill the frame" + (f"; {spare:.0f} px still left, narrow the frame" if spare else ""),
+                "wide": f"needs about {needed:.0f} px, the frame has {fit.room:.0f} px; divide the column widths again",
+                "crowded": f"too many columns for a frame of {fit.room:.0f} px; remove columns or widen the table",
+                "open": "a field is spread over columns, so the table grows with the data; move that field to the rows",
             }[fit.problem])
             if fit.problem not in ("wide", ""):
                 continue
@@ -172,15 +172,15 @@ def main() -> int:
                 new = json.dumps(container, indent=2, ensure_ascii=False)
                 backup.write(path, (new.replace("\n", "\r\n") if "\r\n" in text else new).encode("utf-8"))
     except (OSError, ConfigError, ValueError, KeyError) as error:
-        print(f"Không xử lý được báo cáo: {error}", file=sys.stderr)
+        print(f"Could not process the report: {error}", file=sys.stderr)
         return 2
     if not total:
-        print("Không có bảng nào cần chia lại độ rộng cột.")
+        print("No table needs new column widths.")
         return 0
     if not args.apply:
-        print(f"{total} bảng cần chỉnh độ rộng cột. Thêm --apply để ghi.")
+        print(f"{total} tables need new column widths. Add --apply to write.")
         return 1
-    print(f"Đã ghi {total} bảng.\n{backup.message()}")
+    print(f"Written: {total} tables.\n{backup.message()}")
     if config["autoReload"]:
         print(apply_changes(args.report)[1])
     return 0

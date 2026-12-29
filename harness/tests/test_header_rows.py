@@ -36,7 +36,7 @@ class HeaderRowsTest(unittest.TestCase):
         return self.items[-1]
 
     def build(self, tabs=1, width=1920, **settings):
-        self.page = {"displayName": "Trang A", "width": width, "height": 1000}
+        self.page = {"displayName": "Page A", "width": width, "height": 1000}
         config = ProjectConfig({"dateColumn": "'Date'[Date]", **settings})
         created, problem, missing = build_header(self.dir, self.page, self.items, config, tabs,
                                                  new_filters=self.groups)
@@ -82,13 +82,13 @@ class HeaderRowsTest(unittest.TestCase):
     def test_sets_of_buttons(self):
         first = self.add("a", "advancedSlicerVisual", 24, 168, field="A.Kind")
         second = self.add("b", "advancedSlicerVisual", 208, 504, field="A.y")
-        second.data["visual"]["visualContainerObjects"] = {"title": objects("title", show="false", text="'Nhóm'")["title"]}
+        second.data["visual"]["visualContainerObjects"] = {"title": objects("title", show="false", text="'Group'")["title"]}
         drop = self.add("s", "slicer", 728, 168)
         self.build()
         self.assertEqual(self.xs(first, second, drop), [24, 224, 760])
         self.assertEqual([i.position["height"] for i in (first, second, drop)], [92, 92, 64])
         titles = [i.data["visual"]["visualContainerObjects"]["title"][0]["properties"] for i in (first, second)]
-        self.assertEqual([t["text"]["expr"]["Literal"]["Value"] for t in titles], ["'Kind'", "'Nhóm'"])
+        self.assertEqual([t["text"]["expr"]["Literal"]["Value"] for t in titles], ["'Kind'", "'Group'"])
         self.assertEqual([t["show"]["expr"]["Literal"]["Value"] for t in titles], ["true", "true"])
 
     def test_filters_line_up_by_their_boxes(self):
@@ -96,14 +96,14 @@ class HeaderRowsTest(unittest.TestCase):
         date = self.add("d", "slicer", 500, 270, field="Date.Date")
         for item, mode in zip((*drops, date), ("'Dropdown'", "'Dropdown'", "'Between'")):
             item.data["visual"]["objects"] = objects("data", mode=mode)
-            item.data["visual"]["visualContainerObjects"] = {"title": objects("title", show="true", text="'Nhóm'")["title"]}
+            item.data["visual"]["visualContainerObjects"] = {"title": objects("title", show="true", text="'Group'")["title"]}
         for _ in range(2):
             self.build()
             # The boxes are at 24-180, 196-352 and ..-1896.
             self.assertEqual(self.xs(*drops, date), [18, 190, 1642])
         visual = date.data["visual"]
         header = visual["objects"]["header"][0]["properties"]
-        self.assertEqual([header[k]["expr"]["Literal"]["Value"] for k in ("text", "show")], ["'Nhóm'", "true"])
+        self.assertEqual([header[k]["expr"]["Literal"]["Value"] for k in ("text", "show")], ["'Group'", "true"])
         self.assertEqual(visual["visualContainerObjects"]["title"][0]["properties"]["show"]["expr"]["Literal"]["Value"], "false")
 
     def test_check_sets_of_buttons(self):
@@ -112,15 +112,15 @@ class HeaderRowsTest(unittest.TestCase):
                     for left in (24, x)]
             page = Page("P", 1920, 900, [*sets, Visual("cardVisual", 0, 116, 100, 50, None)])
             return [code for _, code, _ in check_page(page, ProjectConfig({"header": header}))]
-        self.assertEqual(codes("Nhóm", 224), [])
-        self.assertEqual(codes("Nhóm", 208), ["L11"])
+        self.assertEqual(codes("Group", 224), [])
+        self.assertEqual(codes("Group", 208), ["L11"])
         self.assertEqual(codes(None, 224), ["L11"])
-        self.assertEqual(codes("Nhóm", 224, selectAllButton="All"), ["L15"])
+        self.assertEqual(codes("Group", 224, selectAllButton="All"), ["L15"])
         select_all = objects("selection", selectAllCheckboxEnabled="true")
-        self.assertEqual(codes("Nhóm", 224, {**select_all, **objects("data", isInvertedSelectionMode="true")}, selectAllButton="All"), [])
-        self.assertEqual(codes("Nhóm", 224, {**select_all, **objects("general", filter="x")}, selectAllButton="All"), [])
+        self.assertEqual(codes("Group", 224, {**select_all, **objects("data", isInvertedSelectionMode="true")}, selectAllButton="All"), [])
+        self.assertEqual(codes("Group", 224, {**select_all, **objects("general", filter="x")}, selectAllButton="All"), [])
         extra = {"value": [{"properties": {}, "selector": {"id": "series:selectall"}}]}
-        self.assertEqual(codes("Nhóm", 224, extra), ["L15"])
+        self.assertEqual(codes("Group", 224, extra), ["L15"])
 
     def test_buttons_look_selected_when_nothing_is_filtered(self):
         def value(item, name, prop):
@@ -159,8 +159,8 @@ class HeaderRowsTest(unittest.TestCase):
         self.assertEqual(len(self.items), 2)
 
     def test_wanted_filters(self):
-        wanted = {"filters": [{"field": "A.y", "label": "Nhóm"}]}
-        self.assertEqual(self.build(header=wanted), ("", ["Nhóm"]))
+        wanted = {"filters": [{"field": "A.y", "label": "Group"}]}
+        self.assertEqual(self.build(header=wanted), ("", ["Group"]))
         self.assertNotIn("slicer", {i.type for i in self.items})
         self.groups = {"A.y": {"groupName": "g"}}
         self.assertEqual(self.build(header=wanted), ("", []))
@@ -170,7 +170,7 @@ class HeaderRowsTest(unittest.TestCase):
     def test_too_many_filters(self):
         self.add("d", "slicer", 174, 270, field="Date.Date")
         self.add("w", "advancedSlicerVisual", 460, 1600)
-        self.assertIn("không đủ chỗ", self.build()[0])
+        self.assertIn("not enough room", self.build()[0])
         self.assertTrue(all(i.data == i.original for i in self.items))
 
     def test_header_check(self):
@@ -181,8 +181,8 @@ class HeaderRowsTest(unittest.TestCase):
             return [message.partition(":")[0] for _, _, message in check_headers([page, Page("Q", 1920, 900)], ProjectConfig())]
         title, navigation = ("textbox", 200, 17, 900), ("pageNavigator", 1196, 12, 700)
         self.assertEqual(codes(title, navigation, ("slicer", 24, 76, 168)), [])
-        self.assertEqual(codes(title, navigation, ("slicer", 24, 12, 168)), ["bộ lọc phải nằm ở hàng thứ hai"])
-        self.assertEqual(codes(("image", 24, 30, 126), title, navigation), ["logo, tên trang và thanh chọn trang không thẳng hàng"])
+        self.assertEqual(codes(title, navigation, ("slicer", 24, 12, 168)), ["the filters have to be in the second row"])
+        self.assertEqual(codes(("image", 24, 30, 126), title, navigation), ["logo, page title and page navigation are not on one line"])
         self.assertEqual(len(codes(("slicer", 24, 12, 168))), 2)
 
     def test_check(self):
@@ -203,7 +203,7 @@ class HeaderRowsTest(unittest.TestCase):
             return [code for _, code, _ in check_page(Page("P", 1920, 900, [*row, Visual("cardVisual", 24, 200, 100, 50, None)]))]
         self.assertEqual(alignment(76, None), [])
         self.assertEqual(alignment(80, None), ["L13"])
-        self.assertEqual(alignment(76, "Nhóm"), ["L13"])
+        self.assertEqual(alignment(76, "Group"), ["L13"])
 
 
 if __name__ == "__main__":

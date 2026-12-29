@@ -201,7 +201,7 @@ def from_pbir(folder: Path) -> ReportParts:
 
     definition = folder / "definition"
     if not (definition / "pages").is_dir():
-        raise ValueError("không tìm thấy definition/pages; thư mục .Report phải ở định dạng PBIR")
+        raise ValueError("definition/pages not found; the .Report folder must be in PBIR format")
     parts, report = ReportParts(), read(definition / "report.json")
     parts.page_filters[""] = report.get("filterConfig", {}).get("filters", [])
     parts.custom_visuals = set(report.get("publicCustomVisuals") or [])
@@ -250,4 +250,4 @@ def load_parts(path: Path) -> ReportParts:
     try:
         return from_pbir(path) if path.is_dir() else from_pbix(path)
     except zipfile.BadZipFile as error:
-        raise ValueError(f"file .pbix hỏng: {error}") from error
+        raise ValueError(f"broken .pbix file: {error}") from error

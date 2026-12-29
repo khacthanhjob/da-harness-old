@@ -65,7 +65,7 @@ class SyncTest(unittest.TestCase):
         page = self.page("A", visual("lineChart", 100, 100, 500, 300, visualContainerObjects={"subTitle": shown}))
         items, _ = self.sync(page)
         self.assertEqual(items[0].data["visual"]["visualContainerObjects"]["subTitle"][0]["properties"]["show"], literal(False))
-        chart = Visual("lineChart", 0, 0, 10, 10, "Chỉ số A theo nhóm", texts=[Text("chartSubtitle", 11, None)])
+        chart = Visual("lineChart", 0, 0, 10, 10, "Metric A by group", texts=[Text("chartSubtitle", 11, None)])
         self.assertEqual([code for _, code, _ in check_page(Page("P", 1920, 900, [chart]))], ["T5"])
 
     def test_corners(self):

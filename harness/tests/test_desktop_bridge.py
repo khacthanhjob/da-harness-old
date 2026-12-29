@@ -132,7 +132,7 @@ class ProjectTest(unittest.TestCase):
         with patch.object(desktop_bridge, "desktop_pids", return_value=[]):
             applied, message = apply_changes(self.report)
         self.assertFalse(applied)
-        self.assertIn("chưa mở", message)
+        self.assertIn("is not open", message)
 
     def test_one_reload_after_files_settle(self):
         w = self.watcher()

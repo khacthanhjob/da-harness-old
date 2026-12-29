@@ -22,7 +22,7 @@ class CardRow:
 
 @dataclass
 class ReportRefs:
-    # measure -> places that use it, e.g. "Tổng quan / lineChart"
+    # measure -> places that use it, e.g. "Overview / lineChart"
     places: Dict[str, Set[str]] = field(default_factory=dict)
     # Also kept by bookmarks, whose saved state may be out of date.
     bookmarks: Set[str] = field(default_factory=set)
@@ -104,7 +104,7 @@ def extension_measures(extensions: List[Dict[str, Any]]) -> Set[str]:
 def read_layout(path: Path) -> Dict[str, Any]:
     with zipfile.ZipFile(path) as archive:
         if "Report/Layout" not in archive.namelist():
-            raise ValueError("file .pbix này dùng định dạng PBIR; hãy lưu thành .pbip rồi dùng thư mục .Report")
+            raise ValueError("this .pbix file uses the PBIR format; save it as .pbip and use the .Report folder")
         return json.loads(archive.read("Report/Layout").decode("utf-16-le").lstrip("\ufeff"))
 
 
@@ -115,10 +115,10 @@ def from_pbix(path: Path) -> ReportRefs:
         bookmarks=set(measure_names(config.get("bookmarks", []))),
         own_measures=extension_measures(config.get("modelExtensions", [])),
     )
-    refs.add(measure_names(layout.get("filters")), "bộ lọc báo cáo")
+    refs.add(measure_names(layout.get("filters")), "report filters")
     for section in layout["sections"]:
         page = section["displayName"]
-        refs.add(measure_names(section.get("filters")), f"{page} / bộ lọc trang")
+        refs.add(measure_names(section.get("filters")), f"{page} / page filters")
         for container in section["visualContainers"]:
             visual = json.loads(container["config"]).get("singleVisual", {})
             place = f"{page} / {visual.get('visualType', 'group')}"
@@ -134,12 +134,12 @@ def from_pbir(folder: Path) -> ReportRefs:
 
     definition = folder / "definition"
     if not (definition / "pages").is_dir():
-        raise ValueError("không tìm thấy definition/pages; thư mục .Report phải ở định dạng PBIR")
+        raise ValueError("definition/pages not found; the .Report folder must be in PBIR format")
     refs = ReportRefs(own_measures=extension_measures([read(definition / "reportExtensions.json")]))
-    refs.add(measure_names(read(definition / "report.json")), "bộ lọc báo cáo")
+    refs.add(measure_names(read(definition / "report.json")), "report filters")
     for page_file in sorted((definition / "pages").glob("*/page.json")):
         page = read(page_file)
-        refs.add(measure_names(page), f"{page['displayName']} / bộ lọc trang")
+        refs.add(measure_names(page), f"{page['displayName']} / page filters")
         for visual_file in sorted(page_file.parent.glob("visuals/*/visual.json")):
             container = read(visual_file)
             kind = container.get("visual", {}).get("visualType", "group")

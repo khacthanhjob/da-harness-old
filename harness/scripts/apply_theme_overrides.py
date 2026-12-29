@@ -44,20 +44,20 @@ def main() -> int:
     try:
         config = load_config()
         if not config["themeOverrides"]:
-            raise ValueError("chưa khai báo themeOverrides trong harness.json")
+            raise ValueError("themeOverrides is not set in harness.json")
         if not (args.output or config["theme"]):
-            raise ValueError("chưa khai báo theme trong harness.json; thêm mục này hoặc dùng --output")
+            raise ValueError("theme is not set in harness.json; add it or use --output")
         theme = json.loads(args.theme.read_text(encoding="utf-8-sig"))
         if not isinstance(theme, dict) or "name" not in theme:
-            raise ValueError('không phải file theme Power BI (thiếu "name")')
+            raise ValueError('not a Power BI theme file ("name" is missing)')
         overrides = json.loads((config.root / config["themeOverrides"]).read_text(encoding="utf-8-sig"))
         output = args.output or config.root / config["theme"]
         backup = Backup("theme", config, [output])
         backup.write(output, json.dumps(merge(theme, overrides), indent=2, ensure_ascii=False) + "\n")
     except (OSError, ValueError) as error:
-        print(f"Không áp dụng được cho {args.theme}: {error}", file=sys.stderr)
+        print(f"Could not apply to {args.theme}: {error}", file=sys.stderr)
         return 1
-    print(f"Đã ghi theme vào {output}\n{backup.message()}")
+    print(f"Theme written to {output}\n{backup.message()}")
     return 0
 
 

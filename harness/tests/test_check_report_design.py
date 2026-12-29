@@ -9,7 +9,7 @@ from card_layout import Tile  # noqa: E402
 from check_report_design import Page, Visual, check_page, load_pbir, read_side_tile  # noqa: E402
 
 
-def chart(title="Chỉ số A theo nhóm", x=0, y=0, **kwargs):
+def chart(title="Metric A by group", x=0, y=0, **kwargs):
     return Visual("lineChart", x, y, 100, 100, title, **kwargs)
 
 
@@ -19,15 +19,15 @@ def codes(*visuals):
 
 class CheckPageTest(unittest.TestCase):
     def test_clean_page(self):
-        self.assertEqual(codes(chart(), chart("Chỉ số A theo tháng", x=200)), [])
+        self.assertEqual(codes(chart(), chart("Metric A by month", x=200)), [])
 
     def test_titles(self):
         self.assertEqual(codes(chart(None)), ["T1"])
         self.assertEqual(codes(chart("")), ["T1"])
         self.assertEqual(codes(chart(title_shown=False)), ["T1"])
-        self.assertEqual(codes(chart("Nhóm")), ["T2"])
+        self.assertEqual(codes(chart("Group")), ["T2"])
         self.assertEqual(codes(chart(), chart(x=200)), ["T3"])
-        self.assertEqual(codes(chart("Chỉ số theo theo nhóm")), ["T4"])
+        self.assertEqual(codes(chart("Metric by by group")), ["T4"])
 
     def test_cards_need_no_title(self):
         self.assertEqual(codes(Visual("cardVisual", 0, 0, 10, 10, None)), [])
@@ -42,7 +42,7 @@ class CheckPageTest(unittest.TestCase):
         self.assertEqual(codes(card(620, 96, 2, 160, 15)), ["L16"])  # main number cut off
         for tile in ((1200, 96, 2, 160, 14), (780, 96, 2, 160, 46)):
             found = check_page(Page("P", 1920, 900, [card(*tile)]))
-            self.assertEqual([(level, code) for level, code, _ in found], [("NHẮC", "L16")])  # mostly empty
+            self.assertEqual([(level, code) for level, code, _ in found], [("WARN", "L16")])  # mostly empty
 
     def test_reads_the_tiles_of_a_card(self):
         def value(text):
@@ -65,11 +65,11 @@ class CheckPageTest(unittest.TestCase):
         self.assertIsNone(tile({}, [theme]))  # no sub-measures
 
     def test_layout(self):
-        other = "Chỉ số A theo tháng"
+        other = "Metric A by month"
         self.assertEqual(codes(chart(x=1850)), ["L1"])
         self.assertEqual(codes(chart(), chart(other, x=50)), ["L2"])
         self.assertEqual(codes(chart(), chart(other, x=200, y=3)), ["L3"])
-        many = [chart(f"Chỉ số A theo nhóm {i}", x=i * 150) for i in range(9)]
+        many = [chart(f"Metric A by group {i}", x=i * 150) for i in range(9)]
         self.assertEqual(codes(*many), ["L4"])
 
     def test_page_width_is_fixed_and_height_is_free(self):
@@ -81,7 +81,7 @@ class CheckPageTest(unittest.TestCase):
         self.assertEqual(page_codes(400, 300), [])  # tooltip page
 
     def test_gap_between_visuals(self):
-        other = "Chỉ số A theo tháng"
+        other = "Metric A by month"
         self.assertEqual(codes(chart(), chart(other, x=116)), [])
         self.assertEqual(codes(chart(), chart(other, x=110)), ["L6"])
         self.assertEqual(codes(chart(), chart(other, y=100)), ["L6"])
@@ -105,16 +105,16 @@ class LoadPbirTest(unittest.TestCase):
             visual_dir.mkdir(parents=True)
             (definition / "report.json").write_text(json.dumps({"themeCollection": {"customTheme": {"name": "T"}}}))
             (definition / "pages" / "p1" / "page.json").write_text(
-                json.dumps({"displayName": "Tổng quan", "width": 1600, "height": 900}))
+                json.dumps({"displayName": "Overview", "width": 1600, "height": 900}))
             (visual_dir / "visual.json").write_text(json.dumps({
                 "position": {"x": 1, "y": 2, "width": 3, "height": 4},
                 "visual": {"visualType": "lineChart", "visualContainerObjects": {
-                    "title": [{"properties": {"text": {"expr": {"Literal": {"Value": "'Chỉ số A'"}}}}}]}},
+                    "title": [{"properties": {"text": {"expr": {"Literal": {"Value": "'Metric A'"}}}}}]}},
             }))
             theme, pages = load_pbir(Path(tmp))
         self.assertEqual(theme, "T")
         self.assertEqual(pages[0].visuals, [Visual(
-            "lineChart", 1, 2, 3, 4, "Chỉ số A", has_alt_text=False,
+            "lineChart", 1, 2, 3, 4, "Metric A", has_alt_text=False,
             corners={("visualContainerObjects", "border", "radius"): None})])
 
 

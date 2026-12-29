@@ -1,238 +1,238 @@
-# Quy tắc thiết kế báo cáo Power BI
+# Design Rules for Power BI Reports
 
-Quy tắc chung cho mọi dashboard: cách trình bày, không phải nội dung. Mục có mã (T1, L1...) được `harness/scripts/check_report_design.py` kiểm tra tự động; các mục còn lại phải tự xem.
+General rules for every dashboard: how it is presented, not what it says. Items with a code (T1, L1...) are checked by `harness/scripts/check_report_design.py`; look at the others yourself.
 
-## 0. Nội dung do project quyết định
+## 0. The Project Decides the Content
 
-- Không tự thêm chỉ số, kỳ so sánh, mục tiêu, ngưỡng tốt/xấu hay kết luận mà người dùng chưa nêu. Thiếu thì hỏi.
-- Chỉ dùng measure có trong model hoặc được người dùng yêu cầu tạo. Ví dụ trong tài liệu harness không phải là gợi ý chỉ số.
-- Lựa chọn riêng nằm trong `harness.json` của project: `theme`, `language`, `periods`, `cardPeriods`, `lowerIsBetter`... Quy tắc riêng viết trong file mà `designRules` trỏ tới; khi khác file này thì theo file riêng.
+- Do not add metrics, comparison periods, targets, good/bad thresholds or conclusions that the user has not named. If something is missing, ask.
+- Only use measures that are in the model or that the user asked for. Examples in the harness documents are not suggestions for metrics.
+- Choices of a project are in its `harness.json`: `theme`, `language`, `periods`, `cardPeriods`, `lowerIsBetter`... Its own rules are in the file that `designRules` points to; where that file differs from this one, it wins.
 
 ## 1. Theme
 
-- Dùng theme khai báo ở `theme`. Không khai báo thì giữ theme báo cáo đang có; không tự đặt theme mới.
-- Màu và font lấy từ theme. Không gõ mã màu riêng cho từng visual, trừ màu mang ý nghĩa cố định (tốt/xấu, thương hiệu).
-- Một đối tượng giữ một màu trên mọi trang.
-- Không dùng màu làm dấu hiệu duy nhất: tăng/giảm cần thêm dấu +/− hoặc mũi tên.
+- Use the theme set in `theme`. If none is set, keep the theme the report has; do not make up a new one.
+- Colors and fonts come from the theme. Do not type color codes into single visuals, except for colors with a fixed meaning (good/bad, brand).
+- One thing keeps one color on every page.
+- Color is never the only sign: up and down also need a +/− sign or an arrow.
 
-## 2. Tên chart
+## 2. Chart Titles
 
-- **T1.** Mọi chart, bảng và bản đồ phải bật tiêu đề và tự đặt tên. Không để trống, không dùng tên Power BI tự sinh.
-- **T2.** Tên phải đủ để hiểu khi chụp riêng chart đó gửi đi: **[Chỉ số] theo [chiều phân tích] [phạm vi/so sánh] (đơn vị)**. Script nhắc khi tên ngắn hơn 4 từ (đổi ở `minTitleWords`).
-- **T3.** Không có hai chart trùng tên trên cùng một trang.
-- **T4.** Không lặp từ liền nhau ("theo theo"). Script không bắt được lỗi chính tả khác, cần đọc lại.
-- **T5.** Không dùng tên phụ (sub title) dưới tên chart: tên chart tự nói đủ. Power BI hay tự sinh tên phụ và một số theme bật sẵn, nên `sync_layout.py` tắt hẳn ở từng chart (đổi ở `chartSubtitles`).
-- Viết bằng ngôn ngữ ở mục `language`. Viết hoa chữ đầu câu, không viết tắt nội bộ, dùng thống nhất một thuật ngữ.
-- Chart có so sánh phải nói rõ so với kỳ nào, trọn kỳ hay chỉ đến ngày có dữ liệu.
-- Thẻ KPI phải có nhãn chỉ số, đơn vị và kỳ so sánh (nếu có so sánh).
-- Card có chỉ số con tạo bằng `harness/scripts/build_card.py`. Tiêu đề, nhãn ▲▼ và màu lấy từ measure; không gắn quy tắc màu bằng tay ở từng card. Cách tổ chức các measure này: `MEASURE_RULES.md`.
+- **T1.** Every chart, table and map has its title switched on and written by hand. Never empty, never the name that Power BI makes up.
+- **T2.** The title is enough to understand a screenshot of that chart alone: **[Metric] by [dimension] [scope/comparison] (unit)**. The script warns about titles shorter than 4 words (change it in `minTitleWords`).
+- **T3.** No two charts on a page have the same title.
+- **T4.** No repeated words ("by by"). The script does not find other spelling mistakes, so read the titles again.
+- **T5.** No subtitle below a chart title: the title says enough. Power BI likes to make up subtitles and some themes switch them on, so `sync_layout.py` switches them off in every chart (change it in `chartSubtitles`).
+- Write in the language set in `language`. Capital letter at the start, no internal abbreviations, one term for one thing.
+- A chart with a comparison says which period it compares with, and whether that is the full period or only up to the last day with data.
+- A KPI card shows the name of the metric, its unit and the comparison period (if it compares).
+- Cards with sub-metrics are made with `harness/scripts/build_card.py`. Titles, ▲▼ labels and colors come from measures; do not add color rules to single cards by hand. How these measures are organized: `MEASURE_RULES.md`.
 
-| Chưa đạt | Đạt |
+| Not good enough | Good |
 | --- | --- |
-| [Chiều] | [Chỉ số] theo [chiều] ([đơn vị]) |
-| [Chỉ số] | [Chỉ số] theo [mốc thời gian] ([đơn vị]) |
-| [Chỉ số] so sánh | [Chỉ số] theo [mốc thời gian], [kỳ này] so với [kỳ so sánh] ([đơn vị]) |
+| [Dimension] | [Metric] by [dimension] ([unit]) |
+| [Metric] | [Metric] by [time unit] ([unit]) |
+| [Metric] comparison | [Metric] by [time unit], [this period] against [comparison period] ([unit]) |
 
-## 3. Bố cục
+## 3. Layout
 
-Đọc từ trên xuống, từ tổng quan đến chi tiết. Vùng nào không phục vụ câu hỏi của trang thì bỏ, không thêm nội dung cho đủ khung:
+Read from top to bottom, from the overview to the details. Leave out any area that does not serve the question of the page; do not add content to fill the frame:
 
 ```text
 ┌──────────────────────────────────────────────┐
-│ Tên trang                             Bộ lọc │
+│ Page title                           Filters │
 ├──────────────────────────────────────────────┤
-│ Tổng quan                                    │  Câu trả lời chính
+│ Overview                                     │  The main answer
 ├──────────────────────────────────────────────┤
-│ Phân tích                                    │  Vì sao?
+│ Analysis                                     │  Why?
 ├──────────────────────────────────────────────┤
-│ Chi tiết                                     │  Cụ thể là gì?
+│ Details                                      │  What exactly?
 └──────────────────────────────────────────────┘
 ```
 
-- **L1.** Không visual nào tràn ra ngoài trang.
-- **L2.** Các chart không đè lên nhau. Trường hợp cố ý chuyển qua lại bằng bookmark thì bỏ qua cảnh báo.
-- **L3.** Mép trái và mép trên phải thẳng hàng. Lệch 1–4 px là lỗi căn, không phải chủ ý.
-- **L4.** Tối đa 8 chart, bảng, bản đồ mỗi trang (đổi ở `maxChartsPerPage`). Nhiều hơn thì tách trang hoặc dùng drill-through.
-- **L5.** Mọi trang rộng đúng 1920 px (đổi ở `pageWidth`). Chiều cao không cố định: đặt theo nội dung, bằng mép dưới của visual cuối cùng cộng lề 24 px. Thiếu chỗ thì tăng chiều cao, không ép nhỏ hay dồn sát chart. Trang tooltip (hẹp hơn 800 px) không áp dụng.
-- **L6.** Các chart, bảng và card cạnh nhau luôn cách nhau ít nhất 16 px, cả ngang lẫn dọc (đổi ở `visualGap`). Dùng cùng một khoảng cách trong cả báo cáo.
-- **L7.** Trong bảng và ma trận, cột **bổ nghĩa** cho measure ngay trước nó (tỷ trọng, % thay đổi của chính measure đó, kể cả so với cùng kỳ đến ngày) phải đứng sát measure ấy: measure canh phải, cột bổ nghĩa canh trái và hẹp lại còn 64 px (đổi ở `companionColumnWidth`), tiêu đề cột canh theo số. Ví dụ: `528M` `80.9%` `-23.3%`. Phần trăm có cộng thêm dữ liệu riêng, ví dụ tỉ lệ đạt = số đạt ÷ measure đứng trước, là chỉ số riêng, không phải cột bổ nghĩa.
-  - Tỷ lệ tính từ hai chỉ số khác nhau là chỉ số riêng, không phải cột bổ nghĩa: giữ khoảng cách và cách canh như các cột khác.
-  - **Mỗi chỉ số một màu nền:** measure và các cột bổ nghĩa của nó dùng chung một dải màu, vì cùng nói về một chỉ số. Chỉ số khác thì màu khác, nhất là khi đứng cạnh nhau. Ô không có giá trị ở cột bổ nghĩa thì không tô.
-  - Đặt cột bổ nghĩa ngay sau measure của nó, không xen cột khác vào giữa. Sửa và kiểm tra bằng `pair_columns.py`.
-- **L8.** Phần tiêu đề và bộ lọc cách chart hoặc card đầu tiên **32 px** (đổi ở `headerGap`), gấp đôi khoảng cách giữa các chart, để mắt tách ngay phần điều khiển với phần số liệu. Tính từ mép dưới của bộ lọc; dòng cập nhật dữ liệu có thể nằm trong khoảng này. Chỉnh bằng `header_gap.py`: cả phần nội dung dời xuống cùng nhau và trang cao thêm, không ép nhỏ chart.
-- **L9.** Hàng bộ lọc xếp từ trái sang phải theo thứ tự: **nút bấm**, rồi **dropdown**, cuối cùng là **bộ lọc ngày ở góc phải**, sát lề trang. Hai nhóm cách nhau rộng hơn hai bộ lọc trong cùng một nhóm. Mọi bộ lọc theo bảng ngày (khoảng ngày, tháng, năm) đều là bộ lọc ngày.
-- **L10.** Đầu trang có **hai hàng**. Hàng một: logo, tên trang, thanh chọn trang ở góc phải. Hàng hai: bộ lọc. Không đặt bộ lọc lên hàng một. Báo cáo chỉ có một trang thì bỏ thanh chọn trang.
-  - Logo, tên trang và thanh chọn trang nằm **giữa cùng một đường ngang**; logo thẳng lề trái với card đầu tiên. Canh theo **hình và chữ nhìn thấy**, không theo khung: ảnh logo thường có viền trống, bù bằng `header.logoOffset`.
-  - Sau khi dựng hoặc sửa đầu trang, chụp lại trang (`desktop_bridge.py screenshot`) và nhìn tận mắt logo, chữ, bộ lọc; script chỉ kiểm tra được vị trí khung.
-- **L11.** Có nhiều nhóm nút thì phải nhìn ra ngay nút nào thuộc nhóm nào:
-  - mỗi nhóm có **nhãn ở trên**, cùng kiểu chữ với nhãn của dropdown, nói rõ nhóm lọc theo gì;
-  - trong một nhóm các nút sát nhau 8 px, **hai nhóm cách nhau 32 px**;
-  - mọi nhóm dùng chung một kiểu nút. Không phân biệt bằng màu nền, vì màu dùng để chỉ nút đang chọn.
-- **L12.** Mọi đối tượng cùng loại có **góc bo bằng nhau**. Khung bo **theo theme**, đối tượng nhỏ bo ít hơn (đổi ở `cornerRadius`):
+- **L1.** No visual reaches outside the page.
+- **L2.** Charts do not overlap. Where bookmarks switch between them on purpose, ignore the warning.
+- **L3.** Left and top edges line up. A difference of 1–4 px is a mistake, not a choice.
+- **L4.** At most 8 charts, tables and maps on a page (change it in `maxChartsPerPage`). With more, split the page or use drillthrough.
+- **L5.** Every page is exactly 1920 px wide (change it in `pageWidth`). The height is not fixed: it follows the content, the bottom edge of the last visual plus a margin of 24 px. When there is too little room, make the page higher; do not squeeze charts. Does not apply to tooltip pages (narrower than 800 px).
+- **L6.** Neighboring charts, tables and cards are always at least 16 px apart, across and down (change it in `visualGap`). Use one distance in the whole report.
+- **L7.** In tables and matrices, a **companion** column of the measure right before it (share, % change of that same measure, also against last year to date) stands close to that measure: the measure is aligned right, the companion column is aligned left and narrowed to 64 px (change it in `companionColumnWidth`), and the column header is aligned like the numbers. Example: `528M` `80.9%` `-23.3%`. A percentage that brings in data of its own, such as a pass rate = number passed ÷ the measure before it, is a metric of its own, not a companion column.
+  - A ratio of two different metrics is a metric of its own, not a companion column: keep the distance and alignment of the other columns.
+  - **One background color per metric:** a measure and its companion columns share one band of color, because they are about one metric. Another metric gets another color, above all when it stands next to it. Companion cells without a value are not colored.
+  - Put a companion column right after its measure, with no other column in between. Fix and check with `pair_columns.py`.
+- **L8.** The title and filters are **32 px** above the first chart or card (change it in `headerGap`), twice the distance between charts, so that the eye separates the controls from the numbers at once. Measured from the bottom edge of the filters; the data update line may be in this space. Adjust it with `header_gap.py`: the whole content moves down together and the page gets higher, no chart is squeezed.
+- **L9.** The filter row runs from left to right in this order: **buttons**, then **dropdowns**, and last the **date filter in the right corner**, at the margin of the page. Two groups are further apart than two filters of one group. Every filter on the date table (date range, month, year) is a date filter.
+- **L10.** The top of the page has **two rows**. Row one: logo, page title, page navigation in the right corner. Row two: filters. Do not put filters in row one. A report with only one page has no page navigation.
+  - Logo, page title and page navigation are **centered on one horizontal line**; the logo lines up on the left with the first card. Align by the **picture and text one sees**, not by the frames: logo pictures often have an empty border, made up for with `header.logoOffset`.
+  - After building or changing the header, take a screenshot of the page (`desktop_bridge.py screenshot`) and look at the logo, text and filters yourself; the script can only check the place of the frames.
+- **L11.** With several button groups, one sees at once which button belongs to which group:
+  - every group has a **label above it**, in the same text style as the label of a dropdown, that says what the group filters by;
+  - within a group the buttons are 8 px apart, **two groups are 32 px apart**;
+  - all groups use one button style. Do not tell them apart by background color, because color shows which button is selected.
+- **L12.** All objects of one kind have **equally rounded corners**. Frames are rounded **like the theme**, small objects less (change it in `cornerRadius`):
 
-  | Loại | Đối tượng | Góc bo | Ví dụ khi theme bo 10 px |
+  | Kind | Objects | Rounding | Example when the theme has 10 px |
   | --- | --- | --- | --- |
-  | Khung (`panel`) | Chart, bảng, ma trận, bản đồ, card | Như chart trong theme | 10 px |
-  | Điều khiển (`control`) | Nút lọc, nút bấm, thanh chọn trang | 60% của khung | 6 px |
-  | Ô nhập (`input`) | Dropdown | 40% của khung | 4 px |
+  | Frame (`panel`) | Charts, tables, matrices, maps, cards | Like charts in the theme | 10 px |
+  | Control (`control`) | Filter buttons, buttons, page navigation | 60% of the frame | 6 px |
+  | Input (`input`) | Dropdowns | 40% of the frame | 4 px |
 
-  - Cùng một số px, đối tượng nhỏ trông tròn hơn đối tượng lớn; bo ít lại thì cả trang nhìn cùng độ mềm. Bo cả bốn góc như nhau.
-  - Dùng kiểu **Rounded rectangle (px)**, không dùng kiểu **(%)**: tính theo % thì card cao thấp khác nhau sẽ bo khác nhau.
-  - Logo, ảnh, đường kẻ và nút có hình riêng (tròn, mũi tên) giữ nguyên. Ô nhập của bộ lọc ngày luôn vuông: Power BI chưa có chỗ chỉnh.
-  - `sync_layout.py` áp dụng cho cả báo cáo; card mới tạo cũng chạy lại script này.
-- **L13.** Hàng bộ lọc **gọn và thẳng hàng**:
-  - mọi nhãn trên một đường ngang, mọi ô chọn và nút bắt đầu trên một đường ngang; nhãn sát ngay trên ô của nó;
-  - canh theo **ô nhìn thấy**, không theo khung visual: ô đầu tiên thẳng mép trái của card, ô ngày cuối cùng thẳng mép phải. Power BI chừa sẵn vài px quanh ô, bù bằng `header.filterInset`;
-  - hai dropdown cách nhau 16 px, bằng khoảng cách giữa các chart;
-  - dùng nhãn có sẵn của slicer (**Slicer header**), không dùng tiêu đề của visual: tiêu đề lệch với ô và theme thường chèn thêm khoảng trống bên dưới.
-  - `header_rows.py` làm sẵn các việc này. Sau đó vẫn chụp lại trang để nhìn: ô ngày rộng theo cỡ chữ, nên đổi font có thể phải chỉnh `filterInset`.
-- **L14.** Bảng và ma trận **không cuộn ngang**: người xem phải thấy hết các cột trong khung. Theo thứ tự ưu tiên:
-  1. chia lại độ rộng cột cho vừa khung và cho tiêu đề cột xuống dòng (`fit_tables.py` làm sẵn). Số không được xuống dòng;
-  2. bỏ bớt cột ít dùng, hoặc nới rộng bảng hết chiều ngang của trang;
-  3. trường có nhiều giá trị, nhất là ngày, đặt ở **hàng**, không trải theo cột. Cuộn dọc thì được.
+  - With the same number of px, a small object looks rounder than a large one; with less rounding the whole page looks equally soft. All four corners are rounded the same.
+  - Use the style **Rounded rectangle (px)**, not **(%)**: with %, cards of different heights get different corners.
+  - Logos, pictures, lines and buttons with a shape of their own (circle, arrow) stay as they are. The input boxes of date filters are always square: Power BI has no setting for them yet.
+  - `sync_layout.py` applies this to the whole report; run it again after creating a card.
+- **L13.** The filter row is **compact and lined up**:
+  - all labels are on one line, all boxes and buttons start on one line; a label is right above its box;
+  - align by the **boxes one sees**, not by the frames of the visuals: the first box lines up with the left edge of the cards, the last date box with the right edge. Power BI leaves a few px around the boxes, made up for with `header.filterInset`;
+  - two dropdowns are 16 px apart, the same distance as between charts;
+  - use the label that belongs to the slicer (**Slicer header**), not the title of the visual: the title does not line up with the box, and themes often add empty space below it.
+  - `header_rows.py` does all of this. Still take a screenshot and look at it: date boxes are as wide as their text, so another font may need another `filterInset`.
+- **L14.** Tables and matrices **do not scroll sideways**: the reader sees all columns within the frame. In this order:
+  1. divide the column widths again to fit the frame and let column headers wrap (`fit_tables.py` does it). Numbers must not wrap;
+  2. remove columns that are rarely used, or widen the table to the full width of the page;
+  3. put a field with many values, above all dates, in the **rows**, not spread over columns. Scrolling down is fine.
 
-  Script ước lượng theo tiêu đề và cỡ chữ, không đọc số liệu; sau khi chạy thì chụp lại trang để nhìn.
-- **L15.** Nhóm nút lọc: **bấm một nút là lọc ngay nút đó**, bấm lại để bỏ lọc. Khi không lọc, các nút không sáng; nút sáng luôn là nút đang lọc.
-  - Báo cáo nào cần mọi nút sáng khi không lọc thì đặt `header.selectAllButton` thành chữ của nút chọn tất cả, ví dụ `"All"`. Đổi lại, muốn xem riêng một nút phải bấm hai lần: bấm All để tắt hết, rồi bấm nút đó. Vì vậy chỉ bật khi được yêu cầu.
-- **L16.** Chỉ số con của card nằm ở **bên phải** số chính khi đủ chỗ, để card thấp và ít khoảng trống; không đủ chỗ thì nằm **dưới**. Đặt bên phải với điều kiện **không mất thông tin**:
+  The script estimates from headers and font size and does not read the numbers; take a screenshot afterwards and look at it.
+- **L15.** Filter buttons: **one click filters by that button at once**, another click removes the filter. Without a filter no button is highlighted; a highlighted button always is the active filter.
+  - For a report that needs all buttons highlighted when nothing is filtered, set `header.selectAllButton` to the text of the select-all button, such as `"All"`. The price: seeing one button alone takes two clicks, All to switch everything off, then the button. So only switch it on when asked to.
+- **L16.** The sub-metrics of a card are to the **right** of the main number where there is room, so that the card is low and has little empty space; otherwise they are **below**. They only go to the right if **no information is lost**:
 
   ```text
   ┌──────────────────────────────────────────────────────┐
-  │ Chỉ số A      LM:   1.2 tỷ (+0.2 tỷ | 17% ▲)         │
-  │ 1.4 tỷ        LY:   1.6 tỷ (-0.2 tỷ | 13% ▼)         │
+  │ Metric A      LM:   1.2bn (+0.2bn | 17% ▲)           │
+  │ 1.4bn         LY:   1.6bn (-0.2bn | 13% ▼)           │
   └──────────────────────────────────────────────────────┘
   ```
 
-  - **Đủ chỗ:** phần dòng phụ rộng ít nhất **390 px** (đổi ở `cardRowWidth`), số chính đủ cho 10 ký tự và cho tên chỉ số. Cộng lại, mỗi ô cần khoảng **585 px**, nên một hàng rộng hết trang đặt được 3 ô; nhiều hơn thì chia 2 hàng (L18). Đủ cao cho mọi dòng phụ: 20 px cộng 22 px mỗi dòng.
-  - **Không để trống giữa số chính và dòng phụ:** Power BI mặc định chia đôi ô. `build_card.py` chỉ cho số chính vừa đủ chỗ (**Callout size**, thường 25–30%), phần còn lại cho dòng phụ, và canh dòng phụ vào giữa chiều cao.
-  - **Card rộng vừa nội dung:** ô không rộng quá 1,35 lần mức cần. Ít ô thì thu hẹp card và đặt visual khác bên cạnh, không kéo card ra hết trang. Card mới tự có độ rộng này. Chiều cao 76 px là đủ cho 2 dòng phụ.
-  - **Giữ nguyên nội dung:** vẫn đủ mọi dòng phụ, mỗi dòng đủ kỳ, giá trị, thay đổi kèm mũi tên và màu. Không bỏ dòng, bỏ phần nào, viết tắt hay giảm cỡ chữ để cho vừa.
-  - **Không đủ chỗ thì để ở dưới.** `build_card.py --sub-position right` tự làm việc này và báo lý do.
-  - Các card cùng hàng dùng cùng một cách đặt.
-  - Sau khi đổi, chụp lại trang và xem ở kỳ có số dài nhất: không có "...", số chính không bị thu nhỏ hay cắt. Script chỉ tính theo kích thước ô, không đọc số liệu. Báo cáo có dòng phụ dài hơn thì tăng `cardRowWidth`.
-- **L17.** Chart và bảng **lấp đầy khung**: phần trống không quá **25%** chiều ngang hoặc chiều cao (đổi ở `maxEmptySpace`). Lượng trống phụ thuộc dữ liệu, nên đo trên trang thật bằng `check_empty_space.py`, không đoán. Cách sửa, theo thứ tự:
-  1. **Khung vừa nội dung:** bảng ít dòng, chart ít cột thì giảm chiều cao hoặc chiều rộng của khung, chừa khoảng 24 px để bảng không hiện thanh cuộn.
-  2. **Dùng lại chỗ vừa có:** kéo visual bên dưới lên, hoặc đặt thêm visual cho bằng mép với visual cao bên cạnh. Không để khoảng trống chuyển từ trong khung ra ngoài trang.
-  3. **Bảng hẹp hơn khung:** giãn cột bằng `fit_tables.py --fill`, tối đa 1,8 lần để các số không rời xa nhau; cột bổ nghĩa giữ nguyên (L7). Vẫn thừa thì thu hẹp khung.
-  4. **Chart đường:** để trục giá trị tự chọn điểm bắt đầu, không ép về 0, để đường dùng hết chiều cao. Chart cột và thanh vẫn bắt đầu từ 0.
+  - **Enough room:** the rows are at least **390 px** wide (change it in `cardRowWidth`), and the main number has room for 10 characters and for the name of the metric. Together a tile needs about **585 px**, so one row over the full page holds 3 tiles; with more, use 2 rows (L18). High enough for all rows: 20 px plus 22 px for each.
+  - **No gap between the main number and the rows:** Power BI splits the tile in half. `build_card.py` gives the main number just enough room (**Callout size**, usually 25–30%), leaves the rest to the rows, and centers the rows vertically.
+  - **The card is as wide as its content:** a tile is at most 1.35 times as wide as it needs to be. With few tiles, narrow the card and put another visual next to it; do not stretch the card over the page. New cards get this width by themselves. A height of 76 px is enough for 2 rows.
+  - **The content stays the same:** still every row, each with its period, value, change with arrow, and color. Do not drop a row or a part, abbreviate, or reduce the font size to make it fit.
+  - **Without enough room, leave them below.** `build_card.py --sub-position right` does this by itself and gives the reason.
+  - Cards in one row are all arranged the same way.
+  - After a change, take a screenshot of the page and look at the period with the longest numbers: no "...", the main number neither shrunk nor cut off. The script only calculates with the size of the tiles and does not read the numbers. If the rows of a report are longer, increase `cardRowWidth`.
+- **L17.** Charts and tables **fill their frame**: at most **25%** of the width or height is empty (change it in `maxEmptySpace`). How much is empty depends on the data, so measure it on the real page with `check_empty_space.py`; do not guess. How to fix it, in this order:
+  1. **A frame that fits its content:** for a table with few rows or a chart with few columns, reduce the height or width of the frame, leaving about 24 px so that a table shows no scroll bar.
+  2. **Use the room this frees:** move the visuals below up, or add a visual to line up with a high visual next to it. Do not just move the empty space from the frame to the page.
+  3. **A table narrower than its frame:** widen the columns with `fit_tables.py --fill`, at most 1.8 times, so that the numbers do not drift apart; companion columns stay as they are (L7). If there is still room left, narrow the frame.
+  4. **Line charts:** let the value axis choose its own start instead of forcing 0, so that the line uses the full height. Column and bar charts still start at 0.
 
-  Không lấp chỗ trống bằng cách phóng to chữ, thêm hình trang trí hay chart không trả lời câu hỏi nào. Không thu đến mức chữ bị cắt hoặc phải cuộn. Biểu đồ tròn chỉ tính chiều cao. Chừa chỗ nếu dữ liệu sắp có thêm dòng hoặc nhóm.
-- **L18.** Nhóm card **ưu tiên cách xếp ít khoảng trống nhất**. Từ 4 ô trở lên mà một hàng không đủ chỗ đặt chỉ số con bên phải thì chia thành **2 hàng song song, số ô bằng nhau**:
+  Do not fill empty space with larger text, decoration or a chart that answers no question. Do not shrink a frame until text is cut off or scrolling is needed. For pie charts only the height counts. Leave room if the data will soon have more rows or groups.
+- **L18.** A group of cards **takes the arrangement with the least empty space**. With 4 tiles or more, when one row has no room for sub-metrics on the right, use **2 parallel rows with the same number of tiles**:
 
   ```text
   ┌──────────────────────────┐ ┌──────────────────────────┐ ┌─────────────┐
-  │ Chỉ số A   LM: ...       │ │ Chỉ số B   LM: ...       │ │             │
-  │ 1.4 tỷ     LY: ...       │ │ 1.6 tr     LY: ...       │ │ Visual khác │
-  └──────────────────────────┘ └──────────────────────────┘ │ bằng mép    │
-  ┌──────────────────────────┐ ┌──────────────────────────┐ │ trên của    │
-  │ Chỉ số C   LM: ...       │ │ Chỉ số D   LM: ...       │ │ nhóm card   │
-  │ 65.6%      LY: ...       │ │ 302,363    LY: ...       │ │             │
+  │ Metric A   LM: ...       │ │ Metric B   LM: ...       │ │ Another     │
+  │ 1.4bn      LY: ...       │ │ 1.6M       LY: ...       │ │ visual, in  │
+  └──────────────────────────┘ └──────────────────────────┘ │ line with   │
+  ┌──────────────────────────┐ ┌──────────────────────────┐ │ the top of  │
+  │ Metric C   LM: ...       │ │ Metric D   LM: ...       │ │ the group   │
+  │ 65.6%      LY: ...       │ │ 302,363    LY: ...       │ │ of cards    │
   └──────────────────────────┘ └──────────────────────────┘ └─────────────┘
   ```
 
-  - **Thứ tự chọn:** một hàng, chỉ số con bên phải → hai hàng đều, bên phải → một hàng, ở dưới → hai hàng đều, ở dưới. Lấy cách đầu tiên đủ chỗ theo L16. Trang rộng 1920 px: 1–3 ô một hàng, 4 ô thành 2 × 2, 6 ô thành 2 × 3.
-  - **Đều nhau:** hai hàng có cùng số ô, mọi ô cùng kích thước. Số ô lẻ (5, 7) thì không chia 2 hàng; nên thêm hoặc bớt một chỉ số.
-  - **Một visual cho cả nhóm:** hai hàng nằm trong cùng một card dạng lưới để luôn thẳng hàng, không ghép hai card rời.
-  - **Dùng chỗ còn lại:** nhóm 2 × 2 không kéo ra hết trang. Đặt chart quan trọng bên cạnh, thẳng mép trên với nhóm card; mép phải của nhóm card thẳng với chart ngay bên dưới.
-  - `build_card.py` tự chọn khi tạo card mới; ép cách khác bằng `--sub-position` và `--lines`. Card đã có thì giữ nguyên cho tới khi chạy với một trong hai tuỳ chọn này.
-- Lề trang 24 px. Trang cao hơn màn hình thì đặt **View > Page view > Fit to width** để cuộn dọc mà chữ không bị thu nhỏ.
-- Các KPI cùng hàng có cùng kích thước. Bộ lọc nằm cùng một chỗ trên mọi trang.
-- Mỗi trang trả lời một câu hỏi chính; chart quan trọng nhất lớn nhất và nằm phía trên bên trái.
+  - **Order of choice:** one row, sub-metrics on the right → two equal rows, on the right → one row, below → two equal rows, below. Take the first one that has enough room by L16. On a page of 1920 px: 1–3 tiles in one row, 4 tiles as 2 × 2, 6 tiles as 2 × 3.
+  - **Equal:** both rows have the same number of tiles, and all tiles have the same size. An odd number of tiles (5, 7) is not split into 2 rows; better add or remove a metric.
+  - **One visual for the whole group:** both rows are in one card with a grid layout, so that they always line up; do not put two cards together.
+  - **Use the room that is left:** a group of 2 × 2 is not stretched over the page. Put an important chart next to it, in line with the top edge of the group; the right edge of the group lines up with the chart right below it.
+  - `build_card.py` chooses by itself for a new card; force another way with `--sub-position` and `--lines`. An existing card stays as it is until the script runs with one of these two options.
+- The page margin is 24 px. For a page higher than the screen, set **View > Page view > Fit to width**, so that it scrolls down and the text is not shrunk.
+- KPIs in one row have the same size. Filters are in the same place on every page.
+- Every page answers one main question; the most important chart is the largest and stands at the top left.
 
-### Đầu trang
+### Page Header
 
-Mọi trang có cùng một phần đầu trang, cùng vị trí và kích thước:
+All pages have the same header, in the same place and size:
 
 ```text
 ┌────────┬────────────────────────────┬────────────────────────┐
-│  Logo  │ Tên trang                  │ Trang 1 Trang 2 Trang 3│
+│  Logo  │ Page title                 │ Page 1  Page 2  Page 3 │
 ├────────┴───┬────────────┬───────────┴────────────┬───────────┤
-│ Nút bấm    │ Dropdown   │                        │ Lọc ngày  │
+│ Buttons    │ Dropdown   │                        │ Dates     │
 ├────────────┴────────────┴────────────────────────┴───────────┤
-│ Dữ liệu mới nhất: dd/MM/yyyy                                 │
+│ Latest data: dd/MM/yyyy                                      │
 └──────────────────────────────────────────────────────────────┘
 ```
 
-- Tạo và đồng bộ bằng `harness/scripts/header_rows.py`, cấu hình ở mục `header` trong `harness.json`. Không kéo tay từng trang.
-- **D1.** Trang nào có dữ liệu cũng có **dòng cập nhật dữ liệu** ở đầu trang, canh trái theo lề trang, nằm giữa khoảng cách giữa phần tiêu đề, bộ lọc và chart đầu tiên (đổi sang phải ở `corner`), cùng một chỗ trên mọi trang: `Dữ liệu mới nhất: 24/12/2026 (2 ngày trước)`. Khai báo ở `updateLine`, tạo bằng `update_line.py`.
-  - Ghi ngày cuối **có dữ liệu**, không phải lúc bấm Refresh, kèm số ngày đã qua để thấy ngay dữ liệu có bị trễ không.
-  - Mỗi trang dùng ngày của đúng nguồn dữ liệu trên trang đó. Trang dùng nhiều nguồn thì lấy nguồn cũ nhất.
-  - Lấy ngày cuối của **toàn bộ** dữ liệu: `CALCULATE(MAX(...), REMOVEFILTERS())`. Nếu chỉ bỏ lọc bảng ngày, dòng này đổi theo các bộ lọc khác đang chọn.
-  - Không lấy ngày lớn nhất của bảng ngày: bảng này thường có sẵn cả những ngày chưa tới.
-- Bộ lọc ở đầu trang đồng bộ lựa chọn giữa các trang (**View > Sync slicers**).
-- Ảnh nền không vẽ sẵn tên trang hay khung chart, để còn đồng bộ được.
+- Create and sync it with `harness/scripts/header_rows.py`, set up under `header` in `harness.json`. Do not drag things on single pages by hand.
+- **D1.** Every page with data has a **data update line** at the top, aligned left with the page margin, in the space between the title and filters and the first chart (move it to the right with `corner`), in the same place on every page: `Latest data: 24/12/2026 (2 days ago)`. Set it up in `updateLine`, create it with `update_line.py`.
+  - It shows the last day **with data**, not the time of the Refresh, with the number of days since then, so that late data is seen at once.
+  - Every page uses the date of the data source on that page. A page with several sources uses the oldest one.
+  - Take the last day of **all** data: `CALCULATE(MAX(...), REMOVEFILTERS())`. If only the filter on the date table is removed, the line changes with the other filters.
+  - Do not take the largest date of the date table: it usually has days that are still to come.
+- The filters in the header sync their selection between pages (**View > Sync slicers**).
+- Background pictures do not have page titles or chart frames drawn into them, so that everything can be synced.
 
-### Font và cỡ chữ
+### Fonts and Font Sizes
 
-- **F1.** Mỗi loại chữ dùng một cỡ trong cả báo cáo, theo bảng dưới (đổi ở mục `fontSizes` trong `harness.json`).
-- **F2.** Cùng một bộ lọc thì cùng vị trí và kích thước trên mọi trang.
-- **F3.** Cả báo cáo dùng tối đa hai font: **font tiêu đề** cho chữ gọi tên (`titleFontFamily`), **font nội dung** cho số và mọi chữ còn lại (`fontFamily`). Không khai báo thì theo theme, nhưng vẫn phải thống nhất.
+- **F1.** Every kind of text has one size in the whole report, as in the table below (change it under `fontSizes` in `harness.json`).
+- **F2.** The same filter has the same place and size on every page.
+- **F3.** The whole report uses at most two fonts: the **title font** for text that names things (`titleFontFamily`) and the **content font** for numbers and all other text (`fontFamily`). If they are not set, the theme decides, but they still have to be consistent.
 
-| Loại chữ | Mục trong `fontSizes` | Cỡ (pt) | Font | Đậm |
+| Kind of text | Name in `fontSizes` | Size (pt) | Font | Bold |
 | --- | --- | --- | --- | --- |
-| Tên trang | `pageTitle` | 24 | Tiêu đề | Có |
-| Số chính của card | `cardValue` | 24; card quan trọng nhất 32 | Nội dung | Có |
-| Nhãn bộ lọc | `filterLabel` | 13 | Tiêu đề | Có |
-| Giá trị bộ lọc | `filterValue` | 12 | Nội dung | Không |
-| Tên chart, tên bảng | `chartTitle` | 12 | Tiêu đề | Có |
-| Tên chỉ số trong card | `cardLabel` | 12 | Tiêu đề | Không |
-| Dòng phụ của card | `cardText` | 11 | Nội dung | Chỉ phần thay đổi |
-| Trục, chú giải, nhãn số, tên phụ của chart (nếu dùng) | `chartText`, `chartSubtitle` | 11 | Nội dung | Không |
-| Chữ trong bảng | `tableText` | 11 | Nội dung | Tiêu đề cột và dòng tổng |
-| Dòng cập nhật dữ liệu | `updateText` | 10 | Nội dung | Không |
+| Page title | `pageTitle` | 24 | Title | Yes |
+| Main number of a card | `cardValue` | 24; the most important card 32 | Content | Yes |
+| Filter label | `filterLabel` | 13 | Title | Yes |
+| Filter value | `filterValue` | 12 | Content | No |
+| Title of a chart or table | `chartTitle` | 12 | Title | Yes |
+| Name of a metric in a card | `cardLabel` | 12 | Title | No |
+| Rows of a card | `cardText` | 11 | Content | Only the change |
+| Axes, legend, data labels, chart subtitle (if used) | `chartText`, `chartSubtitle` | 11 | Content | No |
+| Text in tables | `tableText` | 11 | Content | Column headers and the total row |
+| Data update line | `updateText` | 10 | Content | No |
 
-- Tên bảng và tên chart cùng một cỡ. Theme thường để hai cỡ khác nhau; script kiểm tra đọc cả theme nên sẽ báo.
-- Phân cấp bằng cỡ và độ đậm theo bảng, không bằng font thứ ba, chữ nghiêng, gạch chân hay viết hoa toàn bộ.
-- Chữ không vừa chỗ thì nới visual, rút ngắn chữ hoặc rút gọn số; không giảm cỡ riêng cho một visual.
-- Số chính của các card cùng hàng có cùng cỡ. `sync_layout.py` không tự đổi `cardValue`, trừ khi khai báo trong `harness.json`.
-- Đặt font và cỡ trong theme trước, rồi chạy `sync_layout.py` để xoá các chỗ đặt riêng còn lệch.
+- Table titles and chart titles have the same size. Themes often have two different sizes; the checking script also reads the theme, so it will tell.
+- Show rank with size and weight as in the table, not with a third font, italics, underlining or all capitals.
+- If text does not fit, widen the visual, shorten the text or abbreviate the number; do not reduce the size in one visual.
+- The main numbers of cards in one row have the same size. `sync_layout.py` does not change `cardValue` by itself, unless it is set in `harness.json`.
+- Set fonts and sizes in the theme first, then run `sync_layout.py` to remove single settings that still differ.
 
-### Khoảng trắng bên trong visual
+### Empty Space Inside Visuals
 
-Khoảng cách **giữa** các visual luôn giữ (L6); khoảng trắng **bên trong** visual thì giảm tối đa để dành chỗ cho dữ liệu. `sync_layout.py` áp dụng cho cả báo cáo, `build_card.py` áp dụng cho card mới.
+The space **between** visuals always stays (L6); the empty space **inside** visuals is reduced as far as possible to make room for the data. `sync_layout.py` applies this to the whole report, `build_card.py` to new cards.
 
-| Chỗ trống | Giá trị | Đổi ở |
+| Empty space | Value | Change it in |
 | --- | --- | --- |
-| Lề trong của chart, bảng | Trên, dưới 8 px; hai bên 12 px | `chartSpace`: `top`, `bottom`, `side` |
-| Quanh tên chart và đường kẻ | 4 px | `chartSpace`: `titleGap` |
-| Trên vùng vẽ | 6 px | `chartSpace`: `plotGap` |
-| Khe giữa các cột, thanh | 25% | `chartSpace`: `barGap` |
-| Lề trong của card; giữa số chính và dòng phụ | 10 và 14 px; 4 px | `compactCards` |
+| Inner margin of charts and tables | Top and bottom 8 px; sides 12 px | `chartSpace`: `top`, `bottom`, `side` |
+| Around the chart title and its line | 4 px | `chartSpace`: `titleGap` |
+| Above the plot area | 6 px | `chartSpace`: `plotGap` |
+| Gap between columns or bars | 25% | `chartSpace`: `barGap` |
+| Inner margin of cards; between the main number and the rows | 10 and 14 px; 4 px | `compactCards` |
 
-- Card cao vừa nội dung: khoảng 96 px cộng 22 px cho mỗi dòng phụ (cỡ chữ mặc định); chỉ số con ở bên phải (L16) thì 76 px cho 2 dòng, 86 px cho 3 dòng. Nhóm card 2 hàng (L18): gấp đôi, cộng 12 px, tức 164 px cho 2 dòng. Card cũ còn trống phía dưới thì giảm chiều cao rồi kéo các visual bên dưới lên.
-- Bỏ tên trục khi tên chart đã nói rõ, bỏ chú giải khi chỉ có một chuỗi dữ liệu. Đã gắn nhãn số cho mọi điểm thì ẩn trục giá trị.
-- Phần trống do dữ liệu ít hoặc khung quá lớn: xem L17.
-- Không giảm đến mức chữ bị cắt "..." hoặc nhãn đè nhau; khi đó nới rộng visual.
+- Cards are as high as their content: about 96 px plus 22 px for each row (default font size); with sub-metrics on the right (L16), 76 px for 2 rows and 86 px for 3 rows. A group of cards in 2 rows (L18): twice that plus 12 px, so 164 px for 2 rows. If an older card has empty space at the bottom, reduce its height and move the visuals below up.
+- Remove axis titles when the chart title already says it, and the legend when there is only one series. When every point has a data label, hide the value axis.
+- Empty space because of little data or a frame that is too large: see L17.
+- Do not go so far that text is cut off with "..." or labels overlap; then widen the visual.
 
-## 4. Khả năng tiếp cận
+## 4. Accessibility
 
-- **A1.** Mọi chart có văn bản thay thế (**Format > General > Alt text**), một câu nêu chart cho biết điều gì. Người dùng trình đọc màn hình chỉ nghe được phần này.
+- **A1.** Every chart has alternative text (**Format > General > Alt text**), one sentence on what the chart tells. It is all that users of a screen reader hear.
 
-## 5. Chọn loại chart
+## 5. Choosing a Chart Type
 
-| Cần thể hiện | Dùng | Tránh |
+| To show | Use | Avoid |
 | --- | --- | --- |
-| Xu hướng theo thời gian | Đường | Tròn |
-| So sánh, xếp hạng | Thanh ngang, sắp giảm dần | Treemap khi cần so chính xác |
-| Tỷ trọng, tối đa 5 phần | Donut hoặc thanh 100% | Tròn nhiều hơn 5 phần |
-| Thực hiện so với kế hoạch | Cột kèm đường mục tiêu | Hai chart rời nhau |
-| Quan hệ giữa hai chỉ số | Scatter | Hai trục Y |
-| Tra số cụ thể | Bảng, ma trận | Chart gắn nhãn kín mọi điểm |
+| A trend over time | Line | Pie |
+| Comparison, ranking | Horizontal bars, sorted from high to low | Treemap when exact comparison matters |
+| Shares, at most 5 parts | Donut or 100% bar | Pie with more than 5 parts |
+| Actual against plan | Columns with a target line | Two separate charts |
+| The relation of two metrics | Scatter | Two Y axes |
+| Looking up numbers | Table, matrix | A chart with labels on every point |
 
-- Trục giá trị của chart cột và thanh bắt đầu từ 0.
-- Số liệu rút gọn thống nhất trong một trang (cùng triệu hoặc cùng tỷ), tối đa 1–2 số thập phân.
+- The value axis of column and bar charts starts at 0.
+- Numbers are abbreviated the same way within a page (all in millions or all in billions), with at most 1–2 decimals.
 
-## 6. Kiểm tra trước khi giao
+## 6. Checks before Handing Over
 
-**Không refresh dữ liệu khi không cần.** Chỉ refresh khi:
+**Do not refresh data without need.** Only refresh when:
 
-- cần lấy dữ liệu mới nhất, hoặc
-- vừa đổi cột tính toán, bảng tính toán hay truy vấn nguồn, vì số của các phần đó còn cũ cho tới khi refresh.
+- the latest data is needed, or
+- a calculated column, a calculated table or a source query was just changed, because their numbers are old until the refresh.
 
-Sửa bố cục, định dạng hoặc measure thì không refresh, kể cả khi Power BI Desktop hiện thanh **Refresh now**: refresh tốn thời gian, làm nặng nguồn dữ liệu và để lại thay đổi chưa lưu. Khi thật sự cần, chạy `python harness\scripts\desktop_bridge.py refresh "source\<report>.Report"`, chờ xong rồi mới kiểm tra số và chụp trang.
+After changing layout, formatting or measures, do not refresh, even when Power BI Desktop shows the **Refresh now** bar: a refresh takes time, puts load on the data source and leaves unsaved changes. When it really is needed, run `python harness\scripts\desktop_bridge.py refresh "source\<report>.Report"` and wait until it is done before checking numbers and taking screenshots.
 
 ```powershell
-python harness\scripts\check_report_design.py "source\<Tên báo cáo>.pbix"
+python harness\scripts\check_report_design.py "source\<report name>.pbix"
 ```
 
-Script đọc được `.pbix` và thư mục `.Report` (định dạng PBIR), chỉ đọc, không sửa báo cáo. `LỖI` phải sửa hết; `NHẮC` cần xem lại từng mục.
+The script reads `.pbix` files and `.Report` folders (PBIR format); it only reads and does not change the report. Fix every `ERROR`; look at every `WARN`.

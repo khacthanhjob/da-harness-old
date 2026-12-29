@@ -158,7 +158,7 @@ class ReportToolTest(unittest.TestCase):
             path = draft / "definition/pages/p1/visuals/v1/visual.json"
             path.write_text(json.dumps(json.loads(path.read_text())))
             self.assertEqual(finish(self.report, draft, "test", self.config, True), 0)
-        self.assertIn("Không có gì thay đổi", out.getvalue())
+        self.assertIn("Nothing changed", out.getvalue())
 
     def test_commands(self):
         command = report_tool.command_for("pbi", ["visual", "list", "--page", "Page A"], self.report)

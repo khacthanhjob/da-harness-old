@@ -19,7 +19,7 @@ def model(tables=(), columns=(), relationships=(), **measures):
 
 
 def used(*names):
-    return ReportRefs(places={n: {"Trang / card"} for n in names})
+    return ReportRefs(places={n: {"Page / card"} for n in names})
 
 
 def codes(m, report=None):
@@ -75,7 +75,7 @@ class CheckModelTest(unittest.TestCase):
         self.assertEqual(codes(m), [])  # a source without formats
         m["measures"][0]["formatString"] = "0"
         self.assertEqual([f[1:] for f in check_model(m, None, date(2026, 1, 1))],
-                         [("M12", "measure số chưa có định dạng hiển thị", ["B"])])
+                         [("M12", "number measures without a display format", ["B"])])
 
     def test_relationships(self):
         link = {"fromTable": "T A", "fromColumn": "k", "toTable": "U", "toColumn": "k", "isActive": False,
@@ -112,7 +112,7 @@ class CheckModelTest(unittest.TestCase):
                   Foreign="DIVIDE([OtherDiff], [Other])")
 
         def found(label, color="Diff"):
-            report = ReportRefs(card_rows=[CardRow("Trang", "A", "PY", label, {color})])
+            report = ReportRefs(card_rows=[CardRow("Page", "A", "PY", label, {color})])
             return [code for _, code, _, _ in check_card_rows(m, report)]
 
         self.assertEqual(found("Good"), [])
@@ -127,21 +127,21 @@ class CheckModelTest(unittest.TestCase):
                   Direct='FORMAT(LastMonth([A]), "0")', B="2", OtherText='FORMAT([B], "0")', PM="CALCULATE([A], T[y])")
 
         def found(value, *more):
-            rows = [CardRow("Trang", "A", value, "Label", set()), *more]
+            rows = [CardRow("Page", "A", value, "Label", set()), *more]
             return [code for _, code, _, _ in check_card_rows(m, ReportRefs(card_rows=rows))]
 
         self.assertEqual(found("Text"), [])
         self.assertEqual(found("Direct"), [])
         self.assertEqual(found("PM"), ["K1"])
         self.assertEqual(found("OtherText"), ["K1"])
-        self.assertEqual(found("OtherText", CardRow("Trang", "B", "B", "OtherText", set())), ["K4"])
+        self.assertEqual(found("OtherText", CardRow("Page", "B", "B", "OtherText", set())), ["K4"])
 
     def test_formats_and_functions_count_as_dependencies(self):
         m = model(A="1", PY="LastYear([A])", Rate="Growth ([A])", Change="[A] - [PY]", Other="LastYear([B])", B="2")
         m["measures"][3]["formatStringExpression"] = "Text([Rate])"
 
         def found(value, color):
-            rows = [CardRow("Trang", "A", value, "Change", {color})]
+            rows = [CardRow("Page", "A", value, "Change", {color})]
             return [code for _, code, _, _ in check_card_rows(m, ReportRefs(card_rows=rows))]
 
         self.assertEqual(found("PY", "Rate"), [])
@@ -154,7 +154,7 @@ class CheckModelTest(unittest.TestCase):
                   Compare="[Title] & [PY]", Other="2", OtherLabel="[Other] - 3")
 
         def found(title, label, color):
-            report = ReportRefs(card_rows=[CardRow("Trang", "A", title, label, {color}, in_title=True)])
+            report = ReportRefs(card_rows=[CardRow("Page", "A", title, label, {color}, in_title=True)])
             return [code for _, code, _, _ in check_card_rows(m, report)]
 
         self.assertEqual(found("Compare", "Label", "Diff"), [])
@@ -168,11 +168,11 @@ class CheckModelTest(unittest.TestCase):
 
         texts = {"A": "1", "B": "2", "BPY": "CALCULATE([B], T[x])", "BText": '"PY: " & [BPY]', "Label": "[A] - 1",
                  "BLabel": "[B] - [BPY]", "Direct": '"LM: " & LastMonth([A])'}
-        own = CardRow("Trang", "B", "BText", "BLabel", set(), in_title=True)
-        self.assertEqual(found(model(**texts), own, CardRow("Trang", "A", "BText", "Label", set(), in_title=True)), ["K4"])
-        self.assertEqual(found(model(**texts), CardRow("Trang", "A", "Direct", "Label", set(), in_title=True)), [])
+        own = CardRow("Page", "B", "BText", "BLabel", set(), in_title=True)
+        self.assertEqual(found(model(**texts), own, CardRow("Page", "A", "BText", "Label", set(), in_title=True)), ["K4"])
+        self.assertEqual(found(model(**texts), CardRow("Page", "A", "Direct", "Label", set(), in_title=True)), [])
         circle = model(A="IF([Color] = 1, 1)", PY="CALCULATE([A], T[x])", Label="DIVIDE([A] - [PY], [PY])", Color="1")
-        self.assertIn("K5", found(circle, CardRow("Trang", "A", "PY", "Label", {"Color"})))
+        self.assertIn("K5", found(circle, CardRow("Page", "A", "PY", "Label", {"Color"})))
 
     def test_leftover_card_settings_are_ignored(self):
         def field(name):
@@ -193,7 +193,7 @@ class CheckModelTest(unittest.TestCase):
                    entry("T.Gone", "4", detailValue=field("Label"))],
             },
         }
-        self.assertEqual(list(card_rows(visual, "Trang")), [CardRow("Trang", "A", "PY", "Label", set())])
+        self.assertEqual(list(card_rows(visual, "Page")), [CardRow("Page", "A", "PY", "Label", set())])
 
     def test_expired_date_table(self):
         def dates(year):
@@ -206,9 +206,9 @@ class CheckModelTest(unittest.TestCase):
         self.assertEqual(compare_models(model(A="1", B="[x]", C="1"), model(A="2", B="[X] ")), (2, ["A"]))
 
     def test_dictionary(self):
-        text = render(model(A="[B]", B="1"), used("A"), "Kho")
-        self.assertIn("- Dùng ở: Trang / card\n- Dựa trên: B", text)
-        self.assertIn("- Dùng ở: gián tiếp", text)
+        text = render(model(A="[B]", B="1"), used("A"), "Store")
+        self.assertIn("- Used in: Page / card\n- Based on: B", text)
+        self.assertIn("- Used in: indirectly", text)
 
 
 class PbirRefsTest(unittest.TestCase):
@@ -221,13 +221,13 @@ class PbirRefsTest(unittest.TestCase):
             files = {
                 definition / "report.json": {},
                 definition / "reportExtensions.json": {"entities": [{"measures": [{"name": "Own"}]}]},
-                definition / "pages" / "p" / "page.json": {"displayName": "Kho"},
+                definition / "pages" / "p" / "page.json": {"displayName": "Store"},
                 visual_dir / "visual.json": {"visual": {"visualType": "card", "query": ref}},
             }
             for path, data in files.items():
                 path.write_text(json.dumps(data), encoding="utf-8")
             refs = load_refs(Path(tmp))
-        self.assertEqual(refs.places, {"A": {"Kho / card"}})
+        self.assertEqual(refs.places, {"A": {"Store / card"}})
         self.assertEqual(refs.own_measures, {"Own"})
 
 

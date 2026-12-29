@@ -152,7 +152,7 @@ def definition_of(folder: Path) -> Path:
     """The folder with the .tmdl files of a .SemanticModel, or of an exported TMDL folder."""
     found = folder / "definition" if (folder / "definition").is_dir() else folder
     if not any(found.rglob("*.tmdl")):
-        raise ValueError(f"{folder} không có file .tmdl; hãy lưu báo cáo thành .pbip với định dạng TMDL")
+        raise ValueError(f"{folder} has no .tmdl files; save the report as .pbip in TMDL format")
     return found
 
 

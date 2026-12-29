@@ -49,7 +49,7 @@ class Image(NamedTuple):
 def read_png(data: bytes) -> Image:
     """8 bits per channel, RGB or RGBA, as Desktop writes it."""
     if data[:8] != b"\x89PNG\r\n\x1a\n":
-        raise ValueError("ảnh chụp không phải PNG")
+        raise ValueError("the screenshot is not a PNG")
     position, packed, header = 8, bytearray(), b""
     while position < len(data):
         size, kind = int.from_bytes(data[position:position + 4], "big"), data[position + 4:position + 8]
@@ -61,7 +61,7 @@ def read_png(data: bytes) -> Image:
         position += size + 12
     width, height = int.from_bytes(header[:4], "big"), int.from_bytes(header[4:8], "big")
     if header[8] != 8 or header[9] not in (2, 6) or header[12]:
-        raise ValueError("ảnh chụp có định dạng PNG chưa hỗ trợ")
+        raise ValueError("the screenshot has a PNG format that is not supported")
     channels = 4 if header[9] == 6 else 3
     raw, stride = zlib.decompress(bytes(packed)), width * channels
     lines, above = [], bytearray(stride)
@@ -136,13 +136,13 @@ def frame(position: Dict[str, float], page: Dict[str, Any], image: Image, table:
 def advice(kind: str, position: Dict[str, float], space: Space, limit: float) -> List[str]:
     found = []
     if kind not in ROUND and space.across > limit:
-        found.append(f"trống {space.across:.0%} chiều ngang, " + (
-            "giãn cột (fit_tables.py --fill) hoặc thu hẹp khung" if kind in TABLES else "thu hẹp khung hoặc giảm khe giữa các cột"))
+        found.append(f"{space.across:.0%} of the width is empty, " + (
+            "widen the columns (fit_tables.py --fill) or narrow the frame" if kind in TABLES else "narrow the frame or reduce the gap between the columns"))
     if space.down > limit:
         spare = max(space.down * (position["height"] - TITLE - EDGE) - RESERVE, 0)
-        found.append(f"trống {space.down:.0%} chiều cao, giảm chiều cao khoảng {spare:.0f} px")
+        found.append(f"{space.down:.0%} of the height is empty, reduce the height by about {spare:.0f} px")
     if kind in LINE_CHARTS and space.band > limit:
-        found.append(f"dải trống {space.band:.0%} chiều cao dưới đường, để trục giá trị tự chọn điểm bắt đầu")
+        found.append(f"empty band of {space.band:.0%} of the height below the line, let the value axis choose its own start")
     return found
 
 
@@ -199,17 +199,17 @@ def main() -> int:
                     box = frame(item["position"], page, image, kind in TABLES)
                     space = measure(image, box) if box else None
                     if not space:
-                        print(f"  BỎ QUA  {title_of(visual)}: " + ("chưa có dữ liệu" if box else "nằm ngoài ảnh chụp"))
+                        print(f"  SKIPPED  {title_of(visual)}: " + ("no data yet" if box else "outside the screenshot"))
                         continue
                     for text in advice(kind, item["position"], space, limit):
                         total += 1
-                        print(f"  NHẮC L17  {title_of(visual)}: {text}")
+                        print(f"  WARN L17  {title_of(visual)}: {text}")
         if not seen:
-            raise ValueError("không tìm thấy trang nào")
+            raise ValueError("no page found")
     except (OSError, ValueError, KeyError, BridgeError, ConfigError) as error:
-        print(f"Không đo được: {error}", file=sys.stderr)
+        print(f"Could not measure: {error}", file=sys.stderr)
         return 2
-    print(f"\n{total} chỗ trống quá {limit:.0%} khung trên {seen} trang")
+    print(f"\n{total} places with more than {limit:.0%} of the frame empty on {seen} pages")
     return 1 if total else 0
 
 

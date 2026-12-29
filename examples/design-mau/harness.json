@@ -1,11 +1,11 @@
 {
-  "reportName": "Design mẫu",
-  "language": "vi",
+  "reportName": "Sample Design",
+  "language": "en",
   "outputDir": ".work",
   "theme": "design/thanh-theme.json",
   "measureTable": "Measure",
   "labelTable": "Label",
-  "dateColumn": "'Date'[Ngày]",
+  "dateColumn": "'Date'[Day]",
   "maxDateMeasure": "# MaxDate",
   "periods": [
     "PM",
@@ -29,16 +29,16 @@
     ],
     "filters": [
       {
-        "field": "Loại.Loại",
-        "label": "Loại"
+        "field": "Category.Category",
+        "label": "Category"
       },
       {
-        "field": "Nhóm.Nhóm",
-        "label": "Nhóm"
+        "field": "Group.Group",
+        "label": "Group"
       },
       {
-        "field": "Date.Ngày",
-        "label": "Khoảng ngày"
+        "field": "Date.Day",
+        "label": "Date range"
       }
     ]
   },
@@ -47,7 +47,7 @@
       {
         "measure": "Label.# Data Updated",
         "dates": [
-          "Dữ liệu[Ngày]"
+          "Data[Day]"
         ]
       }
     ]
@@ -58,7 +58,7 @@
   "titleFontFamily": "Corbel",
   "fontFamily": "Calibri",
   "factTables": [
-    "Dữ liệu"
+    "Data"
   ],
   "helperMeasures": [
     "# MaxDate"

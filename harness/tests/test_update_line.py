@@ -15,7 +15,7 @@ MODEL = {
     "columns": [{"tableName": "A", "name": "Day", "dataType": "DateTime"},
                 {"tableName": "B", "name": "Key", "dataType": "Int64"}],
 }
-LINES = [{"measure": "KPI.All", "dates": ["A[Day]", "'B'[Key]"]}, {"measure": "KPI.Old", "pages": ["Trang B"]}]
+LINES = [{"measure": "KPI.All", "dates": ["A[Day]", "'B'[Key]"]}, {"measure": "KPI.Old", "pages": ["Page B"]}]
 
 
 def config(**values):
@@ -51,7 +51,7 @@ class PlaceTest(unittest.TestCase):
                                     "visual": {"visualType": kind, "query": {"queryState": {"Values": {
                                         "projections": [{"queryRef": field}]}}}}}), encoding="utf-8")
 
-    def place(self, page="Trang A", **values):
+    def place(self, page="Page A", **values):
         return place_line(self.dir, {"displayName": page, "width": 1920, "height": 1080}, config(**values))
 
     def test_right_and_left_corner(self):
@@ -61,7 +61,7 @@ class PlaceTest(unittest.TestCase):
             item, reason = self.place(corner=corner)
             self.assertEqual((item.position["x"], item.position["y"], reason), (x, 90, ""))
             self.assertEqual(item.fields, ["KPI.All"])
-        self.assertEqual(self.place("Trang B")[0].fields, ["KPI.Old"])
+        self.assertEqual(self.place("Page B")[0].fields, ["KPI.Old"])
 
     def test_running_twice_changes_nothing_and_fonts_stay(self):
         self.add("c", "lineChart", "A.x")
@@ -70,7 +70,7 @@ class PlaceTest(unittest.TestCase):
         item.path.write_text(json.dumps(item.data), encoding="utf-8")
         again, _ = self.place()
         self.assertEqual(again.data, again.original)
-        page = {"displayName": "Trang A", "width": 1920, "height": 1080}
+        page = {"displayName": "Page A", "width": 1920, "height": 1080}
         items, _ = sync_page(self.dir, page, config(), 4)
         self.assertEqual([i.data for i in items if i.path == item.path], [item.data])
 
@@ -86,7 +86,7 @@ class PlaceTest(unittest.TestCase):
 
 class CheckTest(unittest.TestCase):
     def test_every_page_with_data_needs_the_line(self):
-        chart = Visual("lineChart", 0, 100, 100, 100, "Chỉ số A theo nhóm")
+        chart = Visual("lineChart", 0, 100, 100, 100, "Metric A by group")
         line = Visual("cardVisual", 0, 78, 100, 20, None, fields=["KPI.All"])
         low = Visual("cardVisual", 0, 300, 100, 20, None, fields=["KPI.All"])
 
@@ -95,9 +95,9 @@ class CheckTest(unittest.TestCase):
             return pages[0].visuals, [level for level, _, _ in findings]
 
         self.assertEqual(found(chart, line), ([chart], []))
-        self.assertEqual(found(chart), ([chart], ["LỖI"]))
-        self.assertEqual(found(chart, low), ([chart], ["LỖI"]))
-        self.assertEqual(found(chart, settings=ProjectConfig()), ([chart], ["NHẮC"]))
+        self.assertEqual(found(chart), ([chart], ["ERROR"]))
+        self.assertEqual(found(chart, low), ([chart], ["ERROR"]))
+        self.assertEqual(found(chart, settings=ProjectConfig()), ([chart], ["WARN"]))
         self.assertEqual(found(), ([], []))
 
 

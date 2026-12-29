@@ -37,7 +37,7 @@ class CheckStructureTest(unittest.TestCase):
         (pages / "bad name/visuals/v1/visual.json").write_text(json.dumps(visual("v1")))
         (pages / "pages.json").write_text(json.dumps({"pageOrder": ["p1", "p9"]}))
         text = "\n".join(p.message for p in basic_problems(self.report))
-        for part in ("hai visual cùng tên v1", "không phải JSON", "tên thư mục trang", "không có page.json", "p9"):
+        for part in ("two visuals named v1", "not valid JSON", "name of a page folder", "has no page.json", "p9"):
             self.assertIn(part, text)
 
     def test_unknown_names_in_formulas(self):
@@ -70,7 +70,7 @@ class CheckStructureTest(unittest.TestCase):
         folder = self.report / "StaticResources/RegisteredResources"
         folder.mkdir(parents=True)
         (folder / "b.png").write_bytes(b"x")
-        self.assertEqual([p.level for p in check_structure.resource_problems(self.report, self.root)], ["LỖI", "NHẮC"])
+        self.assertEqual([p.level for p in check_structure.resource_problems(self.report, self.root)], ["ERROR", "WARN"])
         (folder / "a.png").write_bytes(b"x")
         (folder / "b.png").unlink()
         self.assertEqual(check_structure.resource_problems(self.report, self.root), [])
@@ -82,13 +82,13 @@ class CheckStructureTest(unittest.TestCase):
 
     def test_only_new_problems_count(self):
         schema = "PBIR_SCHEMA_VALIDATION_ERROR"
-        before = [Problem("LỖI", schema, "a", "x"), Problem("LỖI", "T2", "a", "y")]
-        after = [*before, Problem("LỖI", schema, "b", "x"), Problem("LỖI", "T2", "b", "y"), Problem("LỖI", "T2", "a", "y")]
+        before = [Problem("ERROR", schema, "a", "x"), Problem("ERROR", "T2", "a", "y")]
+        after = [*before, Problem("ERROR", schema, "b", "x"), Problem("ERROR", "T2", "b", "y"), Problem("ERROR", "T2", "a", "y")]
         self.assertEqual(new_problems(before, after), after[3:])
 
     def test_a_schema_that_was_not_fetched_before_gives_no_news(self):
-        before = [Problem("NHẮC", check_structure.UNREACHABLE, "a", 'Schema "https://x/1.json" could not be fetched')]
-        self.assertEqual(new_problems(before, [Problem("LỖI", "PBIR_SCHEMA_VALIDATION_ERROR", "a", "x")]), [])
+        before = [Problem("WARN", check_structure.UNREACHABLE, "a", 'Schema "https://x/1.json" could not be fetched')]
+        self.assertEqual(new_problems(before, [Problem("ERROR", "PBIR_SCHEMA_VALIDATION_ERROR", "a", "x")]), [])
 
     def test_theme_names_that_differ_only_in_json_are_fine(self):
         def found(name):
@@ -104,7 +104,7 @@ class CheckStructureTest(unittest.TestCase):
         answer = {"diagnostics": {"CODE": {"severity": "error", "items": [{"message": f"Wrong: {file}", "file": file}]}}}
         with mock.patch.object(check_structure, "run_cli", return_value=answer):
             self.assertEqual(check_structure.microsoft_problems(self.report),
-                             [Problem("LỖI", "CODE", "A.Report/definition/report.json", "Wrong")])
+                             [Problem("ERROR", "CODE", "A.Report/definition/report.json", "Wrong")])
         with mock.patch.object(check_structure, "run_cli", return_value=None):
             self.assertIsNone(check_structure.microsoft_problems(self.report))
 

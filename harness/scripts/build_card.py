@@ -4,7 +4,7 @@ For every main measure and every period, creates
   calculation: compared value, difference, difference %
   display:     main number with the same kind of units as its rows, unless it is a percentage,
                title of the period (left side of a row), compared value and change
-               ("1.2 tỷ (+0.2 tỷ | 17.0% ▲)", next to each other on the right side), color of the change
+               ("1.2bn (+0.2bn | 17.0% ▲)", next to each other on the right side), color of the change
 Main number, compared value and change are numbers: units, sign, rate and arrow come from their dynamic format string.
 How they are organized: harness/design/MEASURE_RULES.md
 
@@ -123,9 +123,17 @@ def literal(value: Any) -> Dict[str, Any]:
 def literals(values: Dict[str, Any]) -> Dict[str, Any]:
     return {name: literal(value) for name, value in values.items()}
 
+# Read aloud to people who cannot see the card, so in the language of the report.
+ALT_TEXTS = {
+    "vi": "Thẻ chỉ số: {}, kèm giá trị so sánh và phần trăm thay đổi.",
+    "en": "Metric card: {}, with the compared values and the percentage of change.",
+}
+
+
 
 def card_visual(
-    cards: List[Dict[str, Any]], labels: List[str], tables: Dict[str, str], position: Dict[str, float]
+    cards: List[Dict[str, Any]], labels: List[str], tables: Dict[str, str], position: Dict[str, float],
+    language: Optional[str] = None,
 ) -> Dict[str, Any]:
     """PBIR visual.json with one tile per main measure and one reference label per period."""
 
@@ -203,7 +211,7 @@ def card_visual(
             "visualContainerObjects": {
                 "title": [{"properties": {"show": literal(False)}}],
                 "general": [{"properties": {"altText": literal(
-                    "Thẻ chỉ số: " + ", ".join(labels) + ", kèm giá trị so sánh và phần trăm thay đổi."
+                    ALT_TEXTS.get(language or "", ALT_TEXTS["en"]).format(", ".join(labels))
                 )}}],
             },
         },
@@ -222,14 +230,15 @@ def find_page(report: Path, name: str) -> Path:
         if page["displayName"].casefold() == name.casefold():
             return path
     if not names:
-        raise ValueError(f"{report} không phải thư mục .Report định dạng PBIR (thiếu definition/pages)")
-    raise ValueError(f'không có trang "{name}". Các trang: {", ".join(names)}')
+        raise ValueError(f"{report} is not a .Report folder in PBIR format (definition/pages is missing)")
+    raise ValueError(f'there is no page "{name}". Pages: {", ".join(names)}')
 
 
 def add_card(
     report: Path, page_name: str, plan: Dict[str, Any], labels: List[str], place: Dict[str, float],
     subs: Optional[str] = None, row_width: float = DEFAULTS["cardRowWidth"],
     value_font: Optional[float] = None, lines: Optional[int] = None, backup: Optional[Backup] = None,
+    language: Optional[str] = None,
 ) -> Path:
     """Write the card; running again for the same measures updates it and keeps its place on the page.
 
@@ -238,14 +247,14 @@ def add_card(
     """
     count = len(plan["cards"])
     if lines and count % lines:
-        raise ValueError(f"{count} ô không chia đều được thành {lines} hàng; thêm hoặc bớt một ô")
+        raise ValueError(f"{count} tiles cannot be split evenly into {lines} rows; add or remove one")
     missing = [m["name"] for m in plan["measures"] if m["action"] == "create"]
     if missing:
-        raise ValueError("model chưa có các measure sau, hãy chạy với --apply rồi lưu trước: " + ", ".join(missing))
+        raise ValueError("the model does not have these measures yet; run with --apply and save first: " + ", ".join(missing))
     page_file = find_page(report, page_name)
     page = json.loads(page_file.read_text(encoding="utf-8-sig"))
     tables = {m["name"].lower(): m["tableName"] for m in plan["measures"]} | plan["originTables"]
-    visual = card_visual(plan["cards"], labels, tables, {})
+    visual = card_visual(plan["cards"], labels, tables, {}, language)
     path = page_file.parent / "visuals" / visual["name"] / "visual.json"
     rows = max(len(card["periods"]) for card in plan["cards"])
     before = before_lines = None
@@ -296,7 +305,7 @@ def add_card(
         if problem:
             subs = BELOW
             position["height"] = max(height, card_height(BELOW, rows, lines))
-            print(f"Giữ chỉ số con ở dưới để không bị cắt chữ: {problem}. Card cao {position['height']:g} px.")
+            print(f"Sub-metrics stay below so that no text is cut off: {problem}. The card is {position['height']:g} px high.")
         else:
             objects["layout"][0]["properties"]["calloutSize"] = literal(tile.share)
             objects["referenceLabelLayout"][0]["properties"]["verticalAlignment"] = literal("middle")
@@ -309,7 +318,7 @@ def add_card(
 
 def print_plan(plan: Dict[str, Any]) -> None:
     action = {m["name"]: m["action"] for m in plan["measures"]}
-    marks = {"create": "tạo mới", "update": "cập nhật", "skip": "đã có"}
+    marks = {"create": "create", "update": "update", "skip": "exists"}
     for card in plan["cards"]:
         print(f"\n[{card['origin']}]")
         if card["main"] in action:
@@ -334,7 +343,7 @@ def run_in_desktop(plan: Dict[str, Any], instance: str, validate: bool, apply: b
             print(json.dumps(result.get("validationResult", result), indent=2, ensure_ascii=False))
         if apply:
             print(json.dumps(apply_plan_via_mcp(client, plan), indent=2, ensure_ascii=False))
-            print("Xong. Nhấn Ctrl+S trong Power BI Desktop để lưu.")
+            print("Done. Press Ctrl+S in Power BI Desktop to save.")
 
 
 def main() -> int:
@@ -383,21 +392,22 @@ def main() -> int:
             place = {k: getattr(args, k) for k in ("x", "y", "width", "height") if getattr(args, k) is not None}
             backup = Backup("build_card", config, [args.report])
             path = add_card(args.report, args.page, plan, [label for _, label in args.origin], place,
-                            args.sub_position, config["cardRowWidth"], config["fontSizes"].get("cardValue"), args.lines, backup)
-            print(f"Đã ghi card vào {path}\n{backup.message()}")
+                            args.sub_position, config["cardRowWidth"], config["fontSizes"].get("cardValue"), args.lines, backup,
+                            config["language"])
+            print(f"Card written to {path}\n{backup.message()}")
             if config["autoReload"]:
                 print(apply_changes(args.report)[1])
             if args.model:
-                print("Chưa kiểm tra ngữ nghĩa: cần báo cáo đang mở. Chạy check_card_values.py khi đã mở.")
+                print("Meaning not checked: the report has to be open. Run check_card_values.py once it is.")
                 return 0
             return report_findings(*check_cards(model, load_refs(args.report), config, args.instance, args.page))
         if args.validate_dax or args.apply:
             run_in_desktop(plan, args.instance, args.validate_dax, args.apply)
     except (OSError, ValueError, RuntimeError) as error:
-        print(f"Không tạo được card: {error}", file=sys.stderr)
+        print(f"Could not create the card: {error}", file=sys.stderr)
         return 1
     if not args.apply:
-        print("Mới xem trước, chưa ghi gì. Thêm --apply để tạo measure.")
+        print("Preview only, nothing written. Add --apply to create the measures.")
     return 0
 
 

@@ -22,9 +22,9 @@ from tmdl import model_folder  # noqa: E402
 
 SCRIPTS = Path(__file__).resolve().parent
 MODEL = "check_model.py"
-FILES = [("cấu trúc", "check_structure.py"), ("liên kết", "check_links.py"), ("quy tắc thiết kế", "check_report_design.py"),
-         ("độ tương phản", "check_contrast.py"), ("thứ tự phím Tab", "tab_order.py")]
-LIVE = [("số trên card", "check_card_values.py"), ("khoảng trống", "check_empty_space.py"), ("dữ liệu", "check_data.py")]
+FILES = [("structure", "check_structure.py"), ("links", "check_links.py"), ("design rules", "check_report_design.py"),
+         ("contrast", "check_contrast.py"), ("tab order", "tab_order.py")]
+LIVE = [("card values", "check_card_values.py"), ("empty space", "check_empty_space.py"), ("data", "check_data.py")]
 
 
 class Result(NamedTuple):
@@ -38,7 +38,7 @@ def run(name: str, script: str, *args: str) -> Result:
         done = subprocess.run([sys.executable, str(SCRIPTS / script), *args], stdin=subprocess.DEVNULL, capture_output=True,
                               timeout=600, env={**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"})
     except subprocess.TimeoutExpired:
-        return Result(name, 2, "quá 10 phút chưa xong")
+        return Result(name, 2, "not finished after 10 minutes")
     text = (done.stdout + done.stderr).decode("utf-8", "replace").strip()
     return Result(name, done.returncode if done.returncode in (0, 1) and "Traceback (most" not in text else 2, text)
 
@@ -46,9 +46,9 @@ def run(name: str, script: str, *args: str) -> Result:
 def check_the_model(report: Path) -> Result:
     folder = model_folder(report)
     if not folder:
-        return Result("model", 2, "không thấy thư mục .SemanticModel của báo cáo")
+        return Result("model", 2, "the .SemanticModel folder of the report was not found")
     if not pbi_mcp_client.DEFAULT_MCP_EXE.is_file():
-        return Result("model", 2, "chưa có powerbi-modeling-mcp.exe để đọc model")
+        return Result("model", 2, "powerbi-modeling-mcp.exe is missing, so the model cannot be read")
     from extract_model import extract_full_model
 
     with tempfile.TemporaryDirectory() as temp:
@@ -56,7 +56,7 @@ def check_the_model(report: Path) -> Result:
         try:
             extract_full_model(folder.stem, file, tmdl_folder=str((folder / "definition").resolve()))
         except (OSError, RuntimeError, ValueError) as error:
-            return Result("model", 2, f"không đọc được model: {error}")
+            return Result("model", 2, f"could not read the model: {error}")
         return run("model", MODEL, str(file), "--report", str(report))
 
 
@@ -70,7 +70,7 @@ def main() -> int:
     parser.add_argument("--all", action="store_true", help="Show the output of checks without findings too.")
     args = parser.parse_args()
     if not (args.report / "definition").is_dir():
-        print("Cần thư mục .Report định dạng PBIR.", file=sys.stderr)
+        print("A .Report folder in PBIR format is needed.", file=sys.stderr)
         return 2
     with ThreadPoolExecutor(max_workers=6) as pool:
         jobs = [pool.submit(run, name, script, str(args.report)) for name, script in FILES]
@@ -79,11 +79,11 @@ def main() -> int:
     if args.live:  # one after the other: they share the open report
         results += [run(name, script, str(args.report)) for name, script in LIVE]
     for result in results:
-        if result.text and (args.all or result.code or "NHẮC" in result.text):
+        if result.text and (args.all or result.code or "WARN" in result.text):
             print(f"\n## {result.name}\n{result.text}")
     print()
     for result in results:
-        note: Optional[str] = {0: "có nhắc" if "NHẮC" in result.text else "ổn", 1: "CẦN XEM"}.get(result.code, "CHƯA CHẠY ĐƯỢC")
+        note: Optional[str] = {0: "has warnings" if "WARN" in result.text else "ok", 1: "NEEDS A LOOK"}.get(result.code, "COULD NOT RUN")
         print(f"  {result.name:<18} {note}")
     return max((2 if r.code == 2 else r.code for r in results), default=0)
 

@@ -1,15 +1,15 @@
-# Quy tắc thiết kế riêng của báo cáo mẫu
+# Design Rules of the Sample Report
 
-Bổ sung cho `harness/design/DESIGN_RULES.md`. Khi hai bên khác nhau, theo file này.
+An addition to `harness/design/DESIGN_RULES.md`. Where the two differ, this file wins.
 
-- Theme: `design/thanh-theme.json`. **File chưa có trong repo**, cần lấy từ project source rồi chạy `apply_theme_overrides.py`.
-- Card không có đường kẻ (Divider) giữa chỉ số chính và chỉ số con (`design/theme_overrides.json`).
-- Tên chart bằng tiếng Việt, dùng "cùng kỳ", không dùng "cùng kì".
-- "Cùng kỳ (trọn kỳ)" dùng measure `YoY Full`, "cùng kỳ đến ngày" dùng `YoY ToDate`. Năm chưa hết thì tăng trưởng dùng `YoY ToDate`.
-- Hàng KPI nằm trên cùng, dưới thanh tiêu đề; tiếp theo là xu hướng và so sánh; bảng chi tiết ở cuối.
+- Theme: `design/thanh-theme.json`. **The file is not in the repo yet**; get it from the source project, then run `apply_theme_overrides.py`.
+- Cards have no line (Divider) between the main metric and its sub-metrics (`design/theme_overrides.json`).
+- The report itself is in Vietnamese, so its chart titles are too. For "same period last year", always use the spelling "cùng kỳ", not "cùng kì".
+- "Same period last year (full)" uses the `YoY Full` measures, "same period last year to date" uses `YoY ToDate`. Growth in a year that is not over uses `YoY ToDate`.
+- The KPI row is at the top, below the title bar; then trends and comparisons; detail tables come last.
 
-| Chưa đạt | Đạt |
+| Not good enough | Good |
 | --- | --- |
-| Tỉnh | Doanh thu thuần theo tỉnh (triệu đồng) |
-| Ngành | Tỷ trọng doanh thu theo ngành (%) |
-| Doanh thu Hiện tại so với Cùng kì | Doanh thu theo tháng, năm nay so với cùng kỳ (tỷ đồng) |
+| Province | Net revenue by province (million VND) |
+| Industry | Share of revenue by industry (%) |
+| Current revenue against last year | Revenue by month, this year against last year (billion VND) |

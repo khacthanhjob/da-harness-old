@@ -172,7 +172,7 @@ def start_by_service(program: str, project: Path) -> bool:
 def start(project: Path) -> None:
     """Open a .pbip file in Power BI Desktop."""
     if sys.platform != "win32":
-        raise OSError("chỉ mở được Power BI Desktop trên Windows")
+        raise OSError("Power BI Desktop can only be opened on Windows")
     program = program_for(project.suffix)
     if program and start_by_service(program, project.resolve()):
         return

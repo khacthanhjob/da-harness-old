@@ -71,9 +71,9 @@ def filter_ids(item: Item) -> Dict[str, str]:
 def check_new_name(report: Path, name: str) -> None:
     pages = [read(p)["displayName"].casefold() for p in (report / "definition/pages").glob("*/page.json")]
     if not name.strip():
-        raise ValueError("tên trang không được để trống")
+        raise ValueError("the page name may not be empty")
     if name.casefold() in pages:
-        raise ValueError(f"đã có trang {name}")
+        raise ValueError(f"there already is a page {name}")
 
 
 def copy_page(report: Path, page: str, name: str) -> None:
@@ -98,7 +98,7 @@ def copy_page(report: Path, page: str, name: str) -> None:
     position = order["pageOrder"].index(source.parent.name) if source.parent.name in order.get("pageOrder", []) else len(order.get("pageOrder", [])) - 1
     order.setdefault("pageOrder", []).insert(position + 1, data["name"])
     write(index, order)
-    print(f"Đã chép {len(visuals)} visual của {shown}. Tiêu đề trang nằm trong visual nên vẫn là tên cũ: sửa tay hoặc chạy header_rows.py.")
+    print(f"Copied {len(visuals)} visuals of {shown}. The page title is inside a visual and still shows the old name: edit it or run header_rows.py.")
 
 
 def rename_page(report: Path, page: str, name: str) -> None:
@@ -115,7 +115,7 @@ def find_visual(page: Path, key: str) -> Tuple[Path, Item]:
              for item in [read(path)] if item["name"].startswith(key)]
     exact = [f for f in found if f[1]["name"] == key]
     if len(exact or found) != 1:
-        raise ValueError(f"{'nhiều' if found else 'không có'} visual {key} trên trang này")
+        raise ValueError(f"{'several visuals' if found else 'no visual'} {key} on this page")
     return (exact or found)[0]
 
 
@@ -123,12 +123,12 @@ def copy_visual(report: Path, visual: str, page: str, target: str, x: str = "", 
     source, goal = find_page(report, page), find_page(report, target)
     path, item = find_visual(source, visual)
     if "visualGroup" in item:
-        raise ValueError("chưa chép được cả nhóm; hãy chép từng visual trong nhóm")
+        raise ValueError("a whole group cannot be copied; copy its visuals one by one")
     ids = {item["name"]: new_id(), **filter_ids(item)}
     copy = with_new_ids(item, ids)
     group = copy.pop("parentGroupName", None)
     if group and not (x and y):
-        raise ValueError("visual nằm trong nhóm nên cần cho biết vị trí x y trên trang mới")
+        raise ValueError("the visual is in a group, so give its place x y on the new page")
     if x and y:
         copy["position"].update(x=float(x), y=float(y))
     copy["position"].pop("tabOrder", None)
@@ -136,21 +136,21 @@ def copy_visual(report: Path, visual: str, page: str, target: str, x: str = "", 
     copy.get("visual", {}).pop("syncGroup", None)
     for file in path.parent.glob("*.json"):
         write(goal.parent / "visuals" / copy["name"] / file.name, copy if file.name == path.name else with_new_ids(read(file), ids))
-    print(f"Visual mới: {copy['name']}. Sau khi ghi, chạy tab_order.py.")
+    print(f"New visual: {copy['name']}. Once written, run tab_order.py.")
 
 
 def find_field(text: str, names: Names) -> Field:
     table, _, name = text.strip().partition("[")
     table, name = table.strip().strip("'"), name.rstrip("]")
     if not name:
-        raise ValueError(f"viết {text} là [Measure] hoặc Bảng[Cột]")
+        raise ValueError(f"write {text} as [Measure] or Table[Column]")
     found = [Field("Measure", t.name, t.measures[name.casefold()]) for t in names.values()
              if name.casefold() in t.measures and (not table or same(table, t.name))]
     if table:
         found += [Field("Column", t.name, t.columns[name.casefold()]) for t in names.values()
                   if name.casefold() in t.columns and same(table, t.name)]
     if len(found) != 1:
-        raise ValueError(f"model {'có nhiều' if found else 'không có'} {text}")
+        raise ValueError(f"the model has {'several' if found else 'no'} {text}")
     return found[0]
 
 
@@ -181,7 +181,7 @@ def swap_in(node: Any, old: Field, new: Field) -> int:
 def swap_field(report: Path, page: str, old: str, new: str, visual: str = "") -> None:
     folder = model_folder(report)
     if not folder:
-        raise ValueError("cần model .SemanticModel cạnh báo cáo để biết trường nào là cột, trường nào là measure")
+        raise ValueError("the .SemanticModel next to the report is needed to tell columns from measures")
     names = names_in(read_folder(folder))
     after = find_field(new, names)
     try:
@@ -189,10 +189,10 @@ def swap_field(report: Path, page: str, old: str, new: str, visual: str = "") ->
     except ValueError:
         table, _, name = old.strip().partition("[")
         if not table or not name:
-            raise ValueError(f"model không có {old}; nếu nó đã bị xoá, hãy viết cả tên bảng: Bảng[Tên]") from None
+            raise ValueError(f"the model has no {old}; if it was deleted, write the table name too: Table[Name]") from None
         before = Field(after.kind, table.strip().strip("'"), name.rstrip("]"))
     if before.kind != after.kind:
-        raise ValueError("hai trường phải cùng loại: cùng là measure hoặc cùng là cột")
+        raise ValueError("both fields must be of the same kind: two measures or two columns")
     pages = sorted((report / "definition/pages").glob("*/page.json")) if page == "all" else [find_page(report, page)]
     paths = [p for one in pages for p in ([find_visual(one, visual)[0]] if visual else sorted(one.parent.glob("visuals/*/visual.json")))]
     changed = 0
@@ -206,7 +206,7 @@ def swap_field(report: Path, page: str, old: str, new: str, visual: str = "") ->
         query = item.get("visual", {}).get("query", {}).get("queryState", {})
         shown = [p.get("queryRef") for role in query.values() for p in role.get("projections", [])]
         if before.ref in shown and after.ref in shown:
-            print(f"NHẮC {item['name']} đã có sẵn {new} nên giữ nguyên")
+            print(f"WARN {item['name']} already has {new}, left as it is")
             continue
         count = swap_in(item, before, after)
         if active:
@@ -218,12 +218,12 @@ def swap_field(report: Path, page: str, old: str, new: str, visual: str = "") ->
         renamed = [p["displayName"] for role in query.values() for p in role.get("projections", [])
                    if p.get("queryRef") == after.ref and p.get("displayName")]
         if renamed:
-            print(f"NHẮC {item['name']}: tên hiển thị vẫn là {', '.join(renamed)}")
+            print(f"WARN {item['name']}: the display name still is {', '.join(renamed)}")
         if json.dumps(before.name)[1:-1] in kept:
-            print(f"NHẮC {item['name']}: bộ lọc vẫn dùng {old}")
+            print(f"WARN {item['name']}: the filter still uses {old}")
     if not changed:
-        raise ValueError(f"không visual nào dùng {old}")
-    print(f"Đã đổi ở {changed} visual. Kiểm tra lại tiêu đề của chúng.")
+        raise ValueError(f"no visual uses {old}")
+    print(f"Changed in {changed} visuals. Check their titles.")
 
 
 def copy_format(report: Path, page: str, visual: str, target: str, *visuals: str) -> None:
@@ -231,7 +231,7 @@ def copy_format(report: Path, page: str, visual: str, target: str, *visuals: str
     _, source = find_visual(find_page(report, page), visual)
     look = source.get("visual", {})
     if not look:
-        raise ValueError("nhóm không có định dạng để chép")
+        raise ValueError("a group has no formatting to copy")
 
     def general(entries: List[Item]) -> List[Item]:
         return [e for e in entries if "metadata" not in e.get("selector", {}) and "data" not in e.get("selector", {})]
@@ -240,7 +240,7 @@ def copy_format(report: Path, page: str, visual: str, target: str, *visuals: str
         path, item = find_visual(find_page(report, target), key)
         goal = item.get("visual", {})
         if goal.get("visualType") != look.get("visualType"):
-            raise ValueError(f"{key} là {goal.get('visualType')}, không cùng loại với {look.get('visualType')}")
+            raise ValueError(f"{key} is a {goal.get('visualType')}, not the same type as {look.get('visualType')}")
         objects = {name: general(entries) for name, entries in look.get("objects", {}).items() if name != "general"}
         for name, entries in goal.get("objects", {}).items():
             own = entries if name == "general" else [e for e in entries if e not in general(entries)]
@@ -264,15 +264,15 @@ def copy_format(report: Path, page: str, visual: str, target: str, *visuals: str
 def placed(report: Path, page: str, keys: Tuple[str, ...]) -> List[Tuple[Path, Item]]:
     found = [find_visual(find_page(report, page), key) for key in keys]
     if len({item["name"] for _, item in found}) < len(found):
-        raise ValueError("một visual được nêu hai lần")
+        raise ValueError("a visual is named twice")
     if len({item.get("parentGroupName") for _, item in found}) > 1:
-        raise ValueError("các visual phải cùng nằm trong một nhóm, hoặc cùng nằm ngoài nhóm")
+        raise ValueError("the visuals must all be in one group, or all outside groups")
     return found
 
 
 def align(report: Path, page: str, side: str, *keys: str) -> None:
     if side not in SIDES:
-        raise ValueError(f"chọn một trong: {', '.join(SIDES)}")
+        raise ValueError(f"choose one of: {', '.join(SIDES)}")
     (_, first), *others = placed(report, page, keys)
     start, size, share = SIDES[side]
     for path, item in others:
@@ -286,13 +286,13 @@ def align(report: Path, page: str, side: str, *keys: str) -> None:
 
 def distribute(report: Path, page: str, way: str, *keys: str) -> None:
     if way not in ("across", "down"):
-        raise ValueError("chọn across (ngang) hoặc down (dọc)")
+        raise ValueError("choose across or down")
     start, size = ("x", "width") if way == "across" else ("y", "height")
     found = sorted(placed(report, page, keys), key=lambda f: f[1]["position"][start])
     boxes = [item["position"] for _, item in found]
     gap = (boxes[-1][start] - boxes[0][start] - sum(b[size] for b in boxes[:-1])) / (len(boxes) - 1)
     if gap < 0:
-        raise ValueError("không đủ chỗ: các visual sẽ đè lên nhau")
+        raise ValueError("not enough room: the visuals would overlap")
     for (path, item), before in zip(found[1:-1], boxes):
         item["position"][start] = round(before[start] + before[size] + gap, 2)
         write(path, item)
@@ -300,7 +300,7 @@ def distribute(report: Path, page: str, way: str, *keys: str) -> None:
 
 def order(report: Path, page: str, side: str, visual: str) -> None:
     if side not in ("front", "back"):
-        raise ValueError("chọn front (lên trên) hoặc back (xuống dưới)")
+        raise ValueError("choose front or back")
     source = find_page(report, page)
     path, item = find_visual(source, visual)
     levels = [read(p)["position"].get("z", 0) for p in source.parent.glob("visuals/*/visual.json") if p != path]
@@ -317,7 +317,7 @@ def order(report: Path, page: str, side: str, visual: str) -> None:
 def add_image(report: Path, page: str, file: str, *box: str) -> None:
     picture = Path(file)
     if picture.suffix.lower() not in PICTURES or not picture.is_file():
-        raise ValueError(f"cần một file ảnh {', '.join(PICTURES)}: {file}")
+        raise ValueError(f"a picture file is needed: {', '.join(PICTURES)}: {file}")
     x, y, width, height = map(float, box)
     source, content = find_page(report, page), picture.read_bytes()
     folder = report / "StaticResources" / "RegisteredResources"
@@ -341,7 +341,7 @@ def add_image(report: Path, page: str, file: str, *box: str) -> None:
             "PackageName": "RegisteredResources", "PackageType": 1, "ItemName": name}}}}}]}, "drillFilterOtherVisuals": True}}
     schema = next((o["$schema"] for o in others if "$schema" in o), None)
     write(source.parent / "visuals" / item["name"] / "visual.json", {**({"$schema": schema} if schema else {}), **item})
-    print(f"Visual mới: {item['name']}. Sau khi ghi, chạy tab_order.py.")
+    print(f"New visual: {item['name']}. Once written, run tab_order.py.")
 
 
 PICTURES = (".png", ".jpg", ".jpeg", ".gif", ".svg")
@@ -360,5 +360,5 @@ COMMANDS: Dict[str, Tuple[Callable[..., None], int, int]] = {
 def edit(report: Path, words: List[str]) -> None:
     command = COMMANDS.get(words[0]) if words else None
     if not command or not command[1] <= len(words) - 1 <= command[2] or len(words) == 5 and words[0] == "copy-visual":
-        raise ValueError(f"cách dùng:\n{__doc__}")
+        raise ValueError(f"usage:\n{__doc__}")
     command[0](report, *words[1:])

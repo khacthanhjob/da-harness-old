@@ -1,7 +1,7 @@
 """The harness says how to build a dashboard, never what it shows.
 
 Fails when a metric, business term, report name or design choice of one project gets into harness/.
-Put it in the project's harness.json, or use neutral names such as "Measure A" and "Chỉ số A".
+Put it in the project's harness.json, or use neutral names such as "Measure A" and "Metric A".
 """
 import json
 import re

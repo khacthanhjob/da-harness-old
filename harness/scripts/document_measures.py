@@ -24,31 +24,31 @@ def render(model: Dict[str, Any], report: Optional[ReportRefs], title: str) -> s
     unused = set(unused_measures(model, report)) if report else set()
     missing = sum(not m.get("description") for m in measures)
     lines: List[str] = [
-        f"# Từ điển measure: {title}",
+        f"# Measure dictionary: {title}",
         "",
-        f"{len(measures)} measure, {missing} chưa có mô tả."
-        + (f" {len(unused)} có vẻ không dùng." if report else ""),
+        f"{len(measures)} measures, {missing} without a description."
+        + (f" {len(unused)} seem unused." if report else ""),
         "",
-        "File này được sinh tự động. Muốn sửa mô tả, sửa thuộc tính Description của measure trong Power BI rồi chạy lại.",
+        "This file is generated. To change a description, edit the Description property of the measure in Power BI and run the script again.",
     ]
     table = None
     for m in measures:
         if m["tableName"] != table:
             table = m["tableName"]
             lines += ["", f"## {table}"]
-        lines += ["", f"### {m['name']}", "", m.get("description") or "_Chưa có mô tả._", ""]
+        lines += ["", f"### {m['name']}", "", m.get("description") or "_No description._", ""]
         if m.get("displayFolder"):
-            lines.append(f"- Thư mục: {m['displayFolder']}")
+            lines.append(f"- Folder: {m['displayFolder']}")
         if m.get("formatStringExpression"):
-            lines.append("- Định dạng: động, tính bằng DAX")
+            lines.append("- Format: dynamic, calculated with DAX")
         elif m.get("formatString"):
-            lines.append(f"- Định dạng: `{m['formatString']}`")
+            lines.append(f"- Format: `{m['formatString']}`")
         if report:
             places = sorted(report.places.get(m["name"], ()))
-            where = "; ".join(places) or ("có vẻ không dùng" if m["name"] in unused else "gián tiếp")
-            lines.append(f"- Dùng ở: {where}")
+            where = "; ".join(places) or ("seems unused" if m["name"] in unused else "indirectly")
+            lines.append(f"- Used in: {where}")
         if by_measure[m["name"]]:
-            lines.append("- Dựa trên: " + ", ".join(sorted(by_measure[m["name"]])))
+            lines.append("- Based on: " + ", ".join(sorted(by_measure[m["name"]])))
         lines += ["", "```dax", (m.get("expression") or "").strip(), "```"]
     return "\n".join(lines) + "\n"
 
@@ -68,13 +68,13 @@ def main() -> int:
         report_path = args.report or (args.model if args.model.suffix.lower() == ".pbix" else None)
         report = load_refs(report_path) if report_path else None
     except (OSError, ConfigError, ValueError, KeyError, zipfile.BadZipFile) as error:
-        print(f"Không đọc được {args.model}: {error}", file=sys.stderr)
+        print(f"Could not read {args.model}: {error}", file=sys.stderr)
         return 2
     title = model.get("targetName") or args.model.stem
     output = args.output or config.output_dir / f"measure_dictionary_{title.replace(' ', '_')}.md"
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(render(model, report, title), encoding="utf-8")
-    print(f"Đã ghi {len(model['measures'])} measure vào {output}")
+    print(f"{len(model['measures'])} measures written to {output}")
     return 0
 
 

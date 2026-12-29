@@ -49,37 +49,37 @@ class Part(NamedTuple):
 
 CARD = ("fillCustom", "fillColor")
 CHART_PARTS = [
-    Part("trục", "categoryAxis", "labelColor"), Part("trục giá trị", "valueAxis", "labelColor"),
-    Part("chú giải", "legend", "labelColor"), Part("nhãn số", "labels", "color", back=("labels", "backgroundColor")),
+    Part("axis", "categoryAxis", "labelColor"), Part("value axis", "valueAxis", "labelColor"),
+    Part("legend", "legend", "labelColor"), Part("data labels", "labels", "color", back=("labels", "backgroundColor")),
 ]
 TABLE_PARTS = [
-    Part("tiêu đề cột", "columnHeaders", back=("columnHeaders", "backColor")),
-    Part("tiêu đề hàng", "rowHeaders", back=("rowHeaders", "backColor")),
-    Part("ô", "values", "fontColorPrimary", back=("values", "backColorPrimary")),
-    Part("ô ở dòng xen kẽ", "values", "fontColorSecondary", back=("values", "backColorSecondary")),
-    Part("ô tô màu", "values", "fontColor", back=("values", "backColor")),
-    Part("dòng tổng", "total", back=("total", "backColor")),
+    Part("column headers", "columnHeaders", back=("columnHeaders", "backColor")),
+    Part("row headers", "rowHeaders", back=("rowHeaders", "backColor")),
+    Part("cells", "values", "fontColorPrimary", back=("values", "backColorPrimary")),
+    Part("cells in alternate rows", "values", "fontColorSecondary", back=("values", "backColorSecondary")),
+    Part("colored cells", "values", "fontColor", back=("values", "backColor")),
+    Part("total row", "total", back=("total", "backColor")),
 ]
-BUTTON_PARTS = [Part("chữ trên nút", "text", back=("fill", "fillColor"))]
+BUTTON_PARTS = [Part("button text", "text", back=("fill", "fillColor"))]
 PARTS: Dict[str, List[Part]] = {
     **{kind: CHART_PARTS for kind in (*AXIS_CHARTS, "scatterChart")},
     **{kind: CHART_PARTS[2:] for kind in ("pieChart", "donutChart", "treemap")},
     "tableEx": [p for p in TABLE_PARTS if p.name != "rowHeaders"],
     "pivotTable": [p for p in TABLE_PARTS if p.name != "total"],
     "cardVisual": [
-        Part("số chính", "value", back=CARD, text_class="callout"), Part("tên chỉ số", "label", back=CARD),
-        Part("tiêu đề dòng phụ", "referenceLabelTitle", "titleFontColor", "titleFontSize", "titleBold", CARD),
-        Part("giá trị dòng phụ", "referenceLabelValue", "valueFontColor", "valueFontSize", "valueBold", CARD),
-        Part("thay đổi trên dòng phụ", "referenceLabelDetail", "detailFontColor", "detailFontSize", "detailBold", CARD),
+        Part("main number", "value", back=CARD, text_class="callout"), Part("metric name", "label", back=CARD),
+        Part("row title", "referenceLabelTitle", "titleFontColor", "titleFontSize", "titleBold", CARD),
+        Part("row value", "referenceLabelValue", "valueFontColor", "valueFontSize", "valueBold", CARD),
+        Part("row change", "referenceLabelDetail", "detailFontColor", "detailFontSize", "detailBold", CARD),
     ],
-    "card": [Part("số chính", "labels", "color", text_class="callout"), Part("tên chỉ số", "categoryLabels", "color")],
-    "multiRowCard": [Part("số", "dataLabels", "color"), Part("tên chỉ số", "categoryLabels", "color")],
-    "slicer": [Part("nhãn bộ lọc", "header", back=("header", "background"), size="textSize"),
-               Part("giá trị bộ lọc", "items", back=("items", "background"), size="textSize")],
-    "advancedSlicerVisual": [Part("chữ trên nút", "value", back=CARD)],
+    "card": [Part("main number", "labels", "color", text_class="callout"), Part("metric name", "categoryLabels", "color")],
+    "multiRowCard": [Part("number", "dataLabels", "color"), Part("metric name", "categoryLabels", "color")],
+    "slicer": [Part("filter label", "header", back=("header", "background"), size="textSize"),
+               Part("filter value", "items", back=("items", "background"), size="textSize")],
+    "advancedSlicerVisual": [Part("button text", "value", back=CARD)],
     "pageNavigator": BUTTON_PARTS, "bookmarkNavigator": BUTTON_PARTS, "actionButton": BUTTON_PARTS,
 }
-STATES = {"selected": "đang chọn", "hover": "đang rê chuột", "press": "đang bấm"}
+STATES = {"selected": "selected", "hover": "hovered", "press": "pressed"}
 
 
 class Pair(NamedTuple):
@@ -268,9 +268,9 @@ def needed_for(size: Any, bold: bool) -> float:
 
 def pair(place: str, front: Colors, back: Colors, needed: float) -> Pair:
     if not front or not back:
-        return Pair(place, None, needed, "không biết màu chữ" if not front else "không biết màu nền")
+        return Pair(place, None, needed, "text color unknown" if not front else "background color unknown")
     ratio, a, b = min((contrast(a, b), a, b) for a, b in product(front, back))
-    return Pair(place, ratio, needed, f"chữ {hex_of(a)} trên nền {hex_of(b)}")
+    return Pair(place, ratio, needed, f"text {hex_of(a)} on {hex_of(b)}")
 
 
 def check_visual(visual: VisualPart, parts: ReportParts, palette: Palette) -> Iterator[Pair]:
@@ -278,7 +278,7 @@ def check_visual(visual: VisualPart, parts: ReportParts, palette: Palette) -> It
     look = Look(visual, palette.themes)
     if visual.type == "textbox":
         for color, size, bold in textbox_runs(visual):
-            yield pair(f"{place}: chữ", palette.colors(color) if color else palette.text("label"), ground, needed_for(size, bold))
+            yield pair(f"{place}: text", palette.colors(color) if color else palette.text("label"), ground, needed_for(size, bold))
         return
     title = properties(visual.containers, "title")
 
@@ -288,7 +288,7 @@ def check_visual(visual: VisualPart, parts: ReportParts, palette: Palette) -> It
     if (has_chart_title(visual.type) or "text" in title) and literal_value(titled("show")) is not False:
         back = palette.colors(titled("background")) if titled("background") is not None else ground
         front = palette.colors(titled("fontColor")) if titled("fontColor") is not None else palette.text("title")
-        yield pair(f"{place}: tiêu đề", front, back,
+        yield pair(f"{place}: title", front, back,
                    needed_for(literal_value(titled("fontSize")), literal_value(titled("bold")) is True))
     seen = set()
     for part in PARTS.get(visual.type, []):
@@ -299,7 +299,7 @@ def check_visual(visual: VisualPart, parts: ReportParts, palette: Palette) -> It
             if show is False or (show is None and part.name in HIDDEN_BY_DEFAULT and part.name != "referenceLabelDetail"):
                 continue
             color = look.value(part.name, part.color, selector)
-            if color is None and part.label == "ô tô màu":
+            if color is None and part.label == "colored cells":
                 if look.value(*part.back, selector) is None:
                     continue
                 color = look.value(part.name, "fontColorPrimary", selector)
@@ -356,21 +356,21 @@ def main() -> int:
     try:
         parts = load_parts(args.report)
         if args.page and args.page.casefold() not in {name.casefold() for name in parts.pages.values()}:
-            raise ValueError(f'không có trang "{args.page}"')
+            raise ValueError(f'there is no page "{args.page}"')
         pairs = check_report(parts, load_palette(args.report), args.page)
     except (OSError, ValueError, KeyError, zipfile.BadZipFile) as error:
-        print(f"Không đọc được {args.report}: {error}", file=sys.stderr)
+        print(f"Could not read {args.report}: {error}", file=sys.stderr)
         return 2
     weak = sorted((p for p in pairs if p.ratio is not None and p.ratio < p.needed), key=lambda p: p.ratio or 0)
     unknown = [p for p in pairs if p.ratio is None]
     for item in weak if args.all else weak[:2 * SHOWN]:
-        print(f"  NHẮC {item.ratio:4.1f} (cần {item.needed:g})  {item.place}, {item.detail}")
+        print(f"  WARN {item.ratio:4.1f} (needs {item.needed:g})  {item.place}, {item.detail}")
     if len(weak) > 2 * SHOWN and not args.all:
-        print(f"       ... và {len(weak) - 2 * SHOWN} mục nữa (thêm --all để xem hết)")
+        print(f"       ... and {len(weak) - 2 * SHOWN} more (add --all to see everything)")
     if args.all:
         for item in unknown:
-            print(f"  chưa kiểm    {item.place}, {item.detail}")
-    print(f"{len(pairs) - len(unknown)} cặp màu đã kiểm, {len(weak)} cặp khó đọc, {len(unknown)} cặp chưa kiểm được.")
+            print(f"  not checked  {item.place}, {item.detail}")
+    print(f"{len(pairs) - len(unknown)} color pairs checked, {len(weak)} hard to read, {len(unknown)} could not be checked.")
     return 1 if weak else 0
 
 

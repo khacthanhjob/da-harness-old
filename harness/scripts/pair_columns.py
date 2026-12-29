@@ -220,7 +220,7 @@ def main() -> int:
         model = Model(json.loads(args.model.read_text(encoding="utf-8")))
         files = sorted((args.report / "definition" / "pages").glob("*/visuals/*/visual.json"))
         if not files:
-            raise ValueError("không tìm thấy visual nào; cần thư mục .Report ở định dạng PBIR")
+            raise ValueError("no visual found; a .Report folder in PBIR format is needed")
         total = 0
         for path in files:
             text = path.read_bytes().decode("utf-8-sig")
@@ -235,15 +235,15 @@ def main() -> int:
                 new = json.dumps(container, indent=2, ensure_ascii=False)
                 backup.write(path, (new.replace("\n", "\r\n") if "\r\n" in text else new).encode("utf-8"))
     except (OSError, ConfigError, ValueError, KeyError) as error:
-        print(f"Không xử lý được báo cáo: {error}", file=sys.stderr)
+        print(f"Could not process the report: {error}", file=sys.stderr)
         return 2
     if not total:
-        print("Các cột bổ nghĩa đều đúng quy tắc L7.")
+        print("All companion columns follow rule L7.")
         return 0
     if not args.apply:
-        print(f"{total} bảng có cột bổ nghĩa chưa đúng quy tắc L7. Thêm --apply để ghi.")
+        print(f"{total} tables have companion columns that do not follow rule L7. Add --apply to write.")
         return 1
-    print(f"Đã ghi {total} bảng.\n{backup.message()}")
+    print(f"Written: {total} tables.\n{backup.message()}")
     if config["autoReload"]:
         print(apply_changes(args.report)[1])
     return 0

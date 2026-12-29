@@ -44,8 +44,8 @@ INSTALL = "python harness/scripts/report_tool.py install"
 PBI_GROUPS = {"visual", "filters", "format", "bookmarks", "report"}
 PBI_REFUSED = {("report", c) for c in ("reload", "preview", "create", "convert", "set-theme")}
 PBIR_REFUSED = {
-    "ui": "", "serve": "", "visualize": "xem bố cục thì dùng lệnh wireframe",
-    "batch-update": "đổi tên trường thì dùng rename_field.py, đổi sang trường khác thì dùng edit swap-field"}
+    "ui": "", "serve": "", "visualize": "use the wireframe command to see the layout",
+    "batch-update": "rename a field with rename_field.py, show another field with edit swap-field"}
 MS_COMMANDS = {"catalog", "formatting", "expr", "text", "preview-visuals", "preview-pages", "preview-filters"}
 CHANGING = {"pbi", "pbir-utils", "edit"}
 WIREFRAME = """
@@ -55,7 +55,7 @@ from pbir_utils.report_wireframe_visualizer import get_wireframe_data
 from pbir_utils.template_utils import render_wireframe_html
 data = get_wireframe_data(sys.argv[1], pages=sys.argv[3:] or None)
 if not data:
-    sys.exit("không có trang nào")
+    sys.exit("no page found")
 Path(sys.argv[2]).write_text(render_wireframe_html(data), encoding="utf-8")
 """
 
@@ -83,12 +83,12 @@ def page_ids(report: Path) -> Dict[str, str]:
 
 def command_for(tool: str, words: List[str], report: Path) -> List[str]:
     if not words:
-        raise ValueError(f"thiếu lệnh của {tool}; xem --help")
+        raise ValueError(f"a command of {tool} is missing; see --help")
     if tool == "pbi":
         group, rest = words[0], words[1:]
         if group not in PBI_GROUPS or (group, rest[0] if rest else "") in PBI_REFUSED:
-            raise ValueError(f"không dùng được `pbi {' '.join(words[:2])}` ở đây; model thì dùng powerbi-modeling-mcp, "
-                             "Power BI Desktop thì dùng desktop_bridge.py, theme thì dùng pbir-utils set-theme")
+            raise ValueError(f"`pbi {' '.join(words[:2])}` cannot be used here; use powerbi-modeling-mcp for the model, "
+                             "desktop_bridge.py for Power BI Desktop and pbir-utils set-theme for the theme")
         pages = page_ids(report)
         # `pbi report delete-page <page>` has the page without an option in front.
         rest = [pages.get(word.casefold(), word) if index and (
@@ -97,7 +97,7 @@ def command_for(tool: str, words: List[str], report: Path) -> List[str]:
         place = ["--report-path", str(report)] if group == "format" else ["--path", str(report), "--no-sync"]
         return [str(PYTHON), "-m", "pbi_cli", "--json", group, *place, *rest]
     if words[0] in PBIR_REFUSED:
-        raise ValueError(f"không dùng `pbir-utils {words[0]}` ở đây; {PBIR_REFUSED[words[0]]}".rstrip("; "))
+        raise ValueError(f"`pbir-utils {words[0]}` is not used here; {PBIR_REFUSED[words[0]]}".rstrip("; "))
     if words[0] == "set-page-order":
         pages = page_ids(report)
         words = [pages.get(word.casefold(), word) for word in words]
@@ -118,14 +118,14 @@ def run(command: List[str], folder: Path) -> int:
 
 def wireframe(report: Path, words: List[str]) -> int:
     if not words or (words[1:] and (words[1] != "--page" or len(words) != 3)):
-        raise ValueError("cách dùng: wireframe <file.html> [--page <trang>]")
+        raise ValueError("usage: wireframe <file.html> [--page <page>]")
     if not PYTHON.is_file():
-        raise ValueError(f"chưa cài; chạy {INSTALL}")
+        raise ValueError(f"not installed; run {INSTALL}")
     file = Path(words[0]).resolve()
     file.parent.mkdir(parents=True, exist_ok=True)
     if run([str(PYTHON), "-c", WIREFRAME, str(report), str(file), *words[2:]], report.parent):
         return 2
-    print(f"Đã ghi {file}")
+    print(f"Written: {file}")
     return 0
 
 
@@ -147,7 +147,7 @@ def steps_of(words: List[str]) -> List[List[str]]:
             steps[-1].append(word)
     for step in steps:
         if not step or step[0] not in CHANGING:
-            raise ValueError("cần tên công cụ ở đầu mỗi lệnh: pbi, pbir-utils hoặc edit; ms và wireframe thì chạy riêng")
+            raise ValueError("every command starts with the name of a tool: pbi, pbir-utils or edit; ms and wireframe run on their own")
     return steps
 
 
@@ -162,7 +162,7 @@ def main() -> int:
     try:
         if words == ["install"]:
             install()
-            print("Đã cài xong.")
+            print("Installed.")
             return 0
         report, words = Path(words[0]), words[1:]
         apply = force = False
@@ -170,24 +170,24 @@ def main() -> int:
             apply, force = apply or words[0] == "--apply", force or words[0] == "--force"
             words = words[1:]
         if not words:
-            raise ValueError("cần tên công cụ sau tên báo cáo: pbi, pbir-utils, edit, steps, ms hoặc wireframe")
+            raise ValueError("the name of a tool is needed after the report: pbi, pbir-utils, edit, steps, ms or wireframe")
         if not (report / "definition" / "pages").is_dir():
-            raise ValueError(f"{report} không phải thư mục .Report định dạng PBIR")
+            raise ValueError(f"{report} is not a .Report folder in PBIR format")
         if words[0] == "ms":
             if not words[1:] or words[1] not in MS_COMMANDS:
-                raise ValueError(f"lệnh dùng được: {', '.join(sorted(MS_COMMANDS))}")
+                raise ValueError(f"available commands: {', '.join(sorted(MS_COMMANDS))}")
             if "--help" in words and CLI.is_file():
                 return subprocess.run(["node", str(CLI), *words[1:]], stdin=subprocess.DEVNULL).returncode
             data = run_cli(*words[1:], *([str(report)] if words[1].startswith("preview-") else []))
             if data is None:
-                raise ValueError(f"chưa cài; chạy {INSTALL}")
+                raise ValueError(f"not installed; run {INSTALL}")
             print(json.dumps(data, indent=1, ensure_ascii=False))
             return 0
         if words[0] == "wireframe":
             return wireframe(report.resolve(), words[1:])
         steps, config = steps_of(words), load_config()
         if not PYTHON.is_file() and any(step[0] != "edit" for step in steps):
-            raise ValueError(f"chưa cài; chạy {INSTALL}")
+            raise ValueError(f"not installed; run {INSTALL}")
         with draft_of(report) as draft:
             for step in steps:
                 if step[0] == "edit":
@@ -197,10 +197,10 @@ def main() -> int:
                 if "--help" in step:
                     return 0
                 if code:
-                    raise ValueError(f"{step[0]} báo lỗi (mã {code}), chưa ghi gì")
+                    raise ValueError(f"{step[0]} failed (code {code}), nothing written")
             return finish(report, draft, "+".join(dict.fromkeys(step[0] for step in steps)), config, apply, force)
     except (OSError, ConfigError, ValueError, KeyError, RuntimeError, subprocess.SubprocessError) as error:
-        print(f"Không làm được: {error}", file=sys.stderr)
+        print(f"Could not do it: {error}", file=sys.stderr)
         return 2
 
 

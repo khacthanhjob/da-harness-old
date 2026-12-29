@@ -66,9 +66,9 @@ def run_cli(*args: str, timeout: float = 60) -> Optional[Dict[str, Any]]:
     try:
         answer = json.loads(done.stdout or done.stderr)
     except ValueError as error:
-        raise RuntimeError(f"công cụ của Microsoft báo lỗi: {done.stderr.decode('utf-8', 'replace')[:300]}") from error
+        raise RuntimeError(f"Microsoft's tool reports an error: {done.stderr.decode('utf-8', 'replace')[:300]}") from error
     if "data" not in answer:
-        raise RuntimeError(f"công cụ của Microsoft báo lỗi: {json.dumps(answer, ensure_ascii=False)[:300]}")
+        raise RuntimeError(f"Microsoft's tool reports an error: {json.dumps(answer, ensure_ascii=False)[:300]}")
     return answer["data"]
 
 
@@ -109,16 +109,16 @@ def basic_problems(report: Path) -> List[Problem]:
         try:
             contents[path] = json.loads(path.read_text(encoding="utf-8-sig"))
         except ValueError as error:
-            add(path, f"không phải JSON hợp lệ: {error}", "JSON")
+            add(path, f"not valid JSON: {error}", "JSON")
     pages = report / "definition" / "pages"
     known = set()
     for folder in sorted(p for p in pages.glob("*") if any(p.rglob("*.json"))):
         if not re.fullmatch(r"[\w-]{1,50}", folder.name):
-            add(folder, "tên thư mục trang chỉ được có chữ, số, _ và -; Power BI sẽ lờ trang này đi", "NAME")
+            add(folder, "the name of a page folder may only have letters, digits, _ and -; Power BI ignores this page", "NAME")
         page = contents.get(folder / "page.json")
         if page is None:
             if not (folder / "page.json").is_file():
-                add(folder, "thư mục trang không có page.json")
+                add(folder, "the page folder has no page.json")
             continue
         known.add(page.get("name"))
         names: Counter[str] = Counter()
@@ -128,15 +128,15 @@ def basic_problems(report: Path) -> List[Problem]:
                 continue
             names[item.get("name")] += 1
             if names[item.get("name")] == 2:
-                add(path, f"hai visual cùng tên {item.get('name')}")
+                add(path, f"two visuals named {item.get('name')}")
             position = item.get("position")
             if not isinstance(position, dict) or not all(
                     isinstance(position.get(k), (int, float)) for k in ("x", "y", "width", "height")):
-                add(path, "thiếu vị trí hoặc kích thước")
+                add(path, "position or size is missing")
     order = contents.get(pages / "pages.json", {})
     for name in order.get("pageOrder", []):
         if name not in known:
-            add(pages / "pages.json", f"thứ tự trang nhắc tới trang không có: {name}")
+            add(pages / "pages.json", f"the page order names a page that does not exist: {name}")
     return found
 
 
@@ -148,16 +148,16 @@ def missing_names(text: str, names: Names) -> Iterator[str]:
         name = item.name.casefold()
         if item.kind == "table":
             if name not in names:
-                yield f"không có bảng '{item.name}'"
+                yield f"there is no table '{item.name}'"
         elif text[item.start - 1:item.start] == ".":
             continue  # a level of an automatic date table
         elif item.table is not None:
             table = names.get(item.table.casefold())
             # A measure may be written with the name of any table in front.
             if table and name not in table.columns and not any(name in t.measures for t in names.values()):
-                yield f"không có {item.table}[{item.name}]"
+                yield f"there is no {item.table}[{item.name}]"
         elif name not in everything and name not in dax.literals and not MADE_BY_DAX.fullmatch(name):
-            yield f"không có [{item.name}]"
+            yield f"there is no [{item.name}]"
 
 
 def model_problems(model: Path, base: Path) -> List[Problem]:
@@ -171,7 +171,7 @@ def model_problems(model: Path, base: Path) -> List[Problem]:
         lines, formulas = scan(text)
         # A relationship cannot have a description, and Power BI then refuses to open the whole model.
         for match in re.finditer(r"(?m)^[ \t]*///.*\r?\n(?=[ \t]*relationship\b)", text):
-            found.append(Problem(ERROR, "T4", file, f"mô tả /// đặt trước quan hệ làm model không mở được: {match.group().strip()[:80]}"))
+            found.append(Problem(ERROR, "T4", file, f"a /// description in front of a relationship keeps the model from opening: {match.group().strip()[:80]}"))
         for line in lines:
             if line.is_ref:
                 continue
@@ -181,20 +181,20 @@ def model_problems(model: Path, base: Path) -> List[Problem]:
                 if line.kind == "measure":
                     keys.append(("measure", line.name))
                 if any(tuple(k.casefold() for k in key) in seen for key in keys):
-                    found.append(Problem(ERROR, "T1", file, f"{line.kind} {line.name} bị trùng tên"))
+                    found.append(Problem(ERROR, "T1", file, f"{line.kind} {line.name} exists twice"))
                 seen.update({tuple(k.casefold() for k in key): line.name for key in keys})
             elif line.kind in ("fromColumn", "toColumn"):
                 match = re.fullmatch(rf"(?P<table>{NAME})\.(?P<column>.+)", text[line.start:line.end].strip())
                 table = names.get(unquote(match["table"]).casefold()) if match else None
                 if match and (table is None or unquote(match["column"]).casefold() not in table.columns):
-                    found.append(Problem(ERROR, "T2", file, f"quan hệ dùng cột không có: {match.group()}"))
+                    found.append(Problem(ERROR, "T2", file, f"the relationship uses a column that does not exist: {match.group()}"))
         for formula in formulas:
             body = text[formula.start:formula.end]
             if formula.language == DAX:
                 for problem in dict.fromkeys(missing_names(body, names)):
                     found.append(Problem(ERROR, "T2", file, f"{formula.owner}: {problem}"))
             elif formula.language == M and SECRET.search(body):
-                found.append(Problem(ERROR, "T3", file, f"{formula.owner}: có vẻ chứa mật khẩu hoặc mã truy cập viết thẳng trong truy vấn"))
+                found.append(Problem(ERROR, "T3", file, f"{formula.owner}: seems to have a password or access token written in the query"))
     return found
 
 
@@ -212,7 +212,7 @@ def opening_problem(model: Path, base: Path) -> Optional[Problem]:
         text = str(error).split(", 'operation':")[0].replace("\\n", " ").replace("\\t", " ")
         if "ConnectFolder" not in text and "TMDL" not in text.upper():
             return None  # the server itself did not start
-        return Problem(ERROR, "T5", short(model, base), f"Power BI sẽ không mở được model này: {' '.join(text.split())[:500]}")
+        return Problem(ERROR, "T5", short(model, base), f"Power BI cannot open this model: {' '.join(text.split())[:500]}")
     return None
 
 
@@ -225,11 +225,11 @@ def resource_problems(report: Path, base: Path) -> List[Problem]:
              if p.get("name") and p.get("type") != "CustomVisual" for i in p.get("items", []) if i.get("path")}
     for path in sorted(named):
         if not path.is_file():
-            found.append(Problem(ERROR, "FILE", short(settings, base), f"thiếu file {short(path, folder)}"))
+            found.append(Problem(ERROR, "FILE", short(settings, base), f"missing file {short(path, folder)}"))
     known = {str(p).casefold() for p in named}
     for path in sorted((folder / "RegisteredResources").glob("*")):
         if path.is_file() and str(path).casefold() not in known:
-            found.append(Problem(WARN, "FILE", short(path, base), "file chưa được khai báo trong report.json nên Power BI không thấy"))
+            found.append(Problem(WARN, "FILE", short(path, base), "the file is not named in report.json, so Power BI does not see it"))
     return found
 
 
@@ -274,11 +274,11 @@ def print_problems(problems: List[Problem], show_all: bool) -> None:
     for problem in sorted(problems, key=lambda p: p.level != ERROR):
         groups.setdefault((problem.level, problem.code), []).append(problem)
     for (level, code), items in groups.items():
-        print(f"  {level:<4} {code} ({len(items)})")
+        print(f"  {level:<5} {code} ({len(items)})")
         for item in items if show_all else items[:5]:
             print(f"         - {item.message}\n           {item.file}")
         if not show_all and len(items) > 5:
-            print(f"         ... và {len(items) - 5} mục nữa (thêm --all để xem hết)")
+            print(f"         ... and {len(items) - 5} more (add --all to see everything)")
 
 
 def main() -> int:
@@ -293,7 +293,7 @@ def main() -> int:
     try:
         config = load_config()
         if not (args.report / "definition").is_dir():
-            raise ValueError("cần thư mục .Report định dạng PBIR; file .pbix thì lưu thành .pbip trước")
+            raise ValueError("a .Report folder in PBIR format is needed; save a .pbix file as .pbip first")
         problems, complete = problems_of(args.report)
         since = args.since or ("HEAD" if not args.all and is_committed(args.report) else None)
         if since:
@@ -303,15 +303,15 @@ def main() -> int:
         refused = opening_problem(model, args.report.resolve().parent) if model else None
         problems += [refused] if refused else []
     except (OSError, ConfigError, ValueError, KeyError, RuntimeError, subprocess.TimeoutExpired) as error:
-        print(f"Không kiểm tra được: {error}", file=sys.stderr)
+        print(f"Could not check: {error}", file=sys.stderr)
         return 2
     print_problems([p for p in problems if p.code != UNREACHABLE], args.all)
     if not complete:
-        print(f"  NHẮC chưa cài công cụ kiểm tra của Microsoft nên mới kiểm tra phần cơ bản: {INSTALL}")
+        print(f"  WARN Microsoft's validator is not installed, so only the basics were checked: {INSTALL}")
     elif any(p.code == UNREACHABLE for p in problems):
-        print("  NHẮC không tải được một số schema của Microsoft nên phần đó chưa được kiểm tra")
+        print("  WARN some of Microsoft's schemas could not be fetched, so that part was not checked")
     errors = sum(p.level == ERROR for p in problems)
-    print(f"Tổng: {errors} lỗi cấu trúc" + (f" mới so với {since}" if since else ""))
+    print(f"Total: {errors} structure errors" + (f" new since {since}" if since else ""))
     return 1 if errors else 0
 
 

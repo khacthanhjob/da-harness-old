@@ -59,10 +59,10 @@ def problem_of(ordered: Items) -> str:
     numbers = [i["position"].get("tabOrder") for i in ordered]
     without = numbers.count(None)
     if without:
-        return f"{without} visual chưa có thứ tự Tab"
+        return f"{without} visuals have no tab order"
     if len(set(numbers)) < len(numbers):
-        return "có visual trùng thứ tự Tab"
-    return "" if numbers == sorted(numbers) else "thứ tự Tab khác thứ tự đọc"
+        return "some visuals share a tab order"
+    return "" if numbers == sorted(numbers) else "the tab order differs from the reading order"
 
 
 def order_items(items: Items) -> List[str]:
@@ -116,7 +116,7 @@ def main() -> int:
                  for path in sorted((args.report / "definition" / "pages").glob("*/page.json"))]
         pages = [(d, name) for d, name in pages if not args.page or name.casefold() == args.page.casefold()]
         if not pages:
-            raise ValueError("không tìm thấy trang nào; cần thư mục .Report định dạng PBIR và đúng tên trang")
+            raise ValueError("no page found; a .Report folder in PBIR format and an existing page name are needed")
         for page_dir, name in pages:
             problems = order_items(list(read_page(page_dir).values()))
             if problems:
@@ -125,15 +125,15 @@ def main() -> int:
                 if args.apply:
                     order_page(page_dir, backup)
     except (OSError, ConfigError, ValueError, KeyError) as error:
-        print(f"Không xếp được thứ tự Tab: {error}", file=sys.stderr)
+        print(f"Could not set the tab order: {error}", file=sys.stderr)
         return 2
     if not total:
-        print("Thứ tự Tab đã theo thứ tự đọc.")
+        print("The tab order already follows the reading order.")
         return 0
     if not args.apply:
-        print(f"{total} trang cần xếp lại. Thêm --apply để ghi.")
+        print(f"{total} pages need a new order. Add --apply to write.")
         return 1
-    print(f"Đã ghi {total} trang.\n{backup.message()}")
+    print(f"Written: {total} pages.\n{backup.message()}")
     if config["autoReload"]:
         print(apply_changes(args.report)[1])
     return 0

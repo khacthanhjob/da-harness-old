@@ -39,7 +39,7 @@ class CheckLinksTest(unittest.TestCase):
         fields = {"x": field("Column", "Table A", "Gone"), "y": field("Measure", "Table A", "Measure B")}
         found = codes(report(VisualPart("v1", "p1", "lineChart", fields=fields)))
         self.assertEqual(set(found), {"R1"})
-        self.assertIn("measure nằm ở bảng Table B", " ".join(found["R1"]))
+        self.assertIn("the measure is in table Table B", " ".join(found["R1"]))
 
     def test_empty_filter_is_only_a_leftover(self):
         gone = field("Column", "Table A", "Gone")

@@ -84,17 +84,17 @@ def checks_of(relations: List[Relation], tables: List[str], types: Dict[Column, 
         place = f"{many[0]}[{many[1]}] -> {one[0]}[{one[1]}]"
         lost = f"FILTER(EXCEPT(DISTINCT({a}), DISTINCT({b})), NOT ISBLANK({a}))"
         checks.append(Check("D1", place, f'EVALUATE VAR lost = {lost} RETURN ROW("n", COUNTROWS(lost), '
-                            f'"example", CONCATENATEX(TOPN({SAMPLES}, lost, {a}, ASC), {a}, ", "))', "giá trị không có ở bảng bên kia"))
-        checks.append(Check("D2", place, f'EVALUATE ROW("n", COUNTROWS(FILTER({table_dax(many[0])}, ISBLANK({a}))))', "dòng để trống"))
+                            f'"example", CONCATENATEX(TOPN({SAMPLES}, lost, {a}, ASC), {a}, ", "))', "values that the other table does not have"))
+        checks.append(Check("D2", place, f'EVALUATE ROW("n", COUNTROWS(FILTER({table_dax(many[0])}, ISBLANK({a}))))', "blank rows"))
     for table, column in dict.fromkeys(r.one for r in relations if types.get((r.one[0].casefold(), r.one[1].casefold())) == "datetime"):
         c = column_dax(table, column)
         checks.append(Check("D3", f"{table}[{column}]", f'EVALUATE ROW("n", DATEDIFF(MIN({c}), MAX({c}), DAY) + 1 - '
-                            f"COUNTROWS(FILTER(DISTINCT({c}), NOT ISBLANK({c}))))", "ngày bị thiếu"))
+                            f"COUNTROWS(FILTER(DISTINCT({c}), NOT ISBLANK({c}))))", "days missing"))
     for table in tables:
         t = table_dax(table)
-        checks.append(Check("D4", table, f'EVALUATE ROW("n", IF(ISEMPTY({t}), 1))', "bảng không có dòng nào"))
+        checks.append(Check("D4", table, f'EVALUATE ROW("n", IF(ISEMPTY({t}), 1))', "the table has no rows"))
         if deep:
-            checks.append(Check("D5", table, f'EVALUATE ROW("n", COUNTROWS({t}) - COUNTROWS(DISTINCT({t})))', "dòng bị lặp y hệt"))
+            checks.append(Check("D5", table, f'EVALUATE ROW("n", COUNTROWS({t}) - COUNTROWS(DISTINCT({t})))', "rows repeated exactly"))
     return checks
 
 
@@ -112,7 +112,7 @@ def run(checks: List[Check], query: Callable[[str], List[Dict[str, Any]]]) -> Tu
         values = list(rows[0].values()) if rows else []
         count: Optional[float] = values[0] if values else None
         if count and count > 0:
-            example = f", ví dụ {values[1]}" if len(values) > 1 and values[1] else ""
+            example = f", for example {values[1]}" if len(values) > 1 and values[1] else ""
             text = check.message if check.code == "D4" else f"{count:,.0f} {check.message}{example}"
             found.append(f"{check.code} {check.place}: {text}")
     return found, failed
@@ -133,7 +133,7 @@ def print_profile(texts: Dict[Path, str], wanted: List[str], query: Optional[Cal
     tables = {t.name: t.columns.values() for t in names_in(texts).values() if not AUTOMATIC.match(t.name) and t.columns}
     unknown = {w.casefold() for w in wanted} - {t.casefold() for t in tables}
     if unknown:
-        raise ValueError(f"model không có bảng {', '.join(sorted(unknown))}")
+        raise ValueError(f"the model has no table {', '.join(sorted(unknown))}")
     types, failed = read_model(texts)[2], 0
     for table, names in tables.items():
         if wanted and table.casefold() not in {w.casefold() for w in wanted}:
@@ -150,12 +150,12 @@ def print_profile(texts: Dict[Path, str], wanted: List[str], query: Optional[Cal
             raise
         except (RuntimeError, IndexError) as error:
             failed += 1
-            print(f"\n{table}: không đọc được ({(str(error).splitlines() or [''])[0][:200]})")
+            print(f"\n{table}: could not be read ({(str(error).splitlines() or [''])[0][:200]})")
             continue
-        print(f"\n{table}: {row.get('rows') or 0:,} dòng")
+        print(f"\n{table}: {row.get('rows') or 0:,} rows")
         for index, name in enumerate(columns):
-            span = f", từ {row.get(f'a{index}')} đến {row.get(f'z{index}')}" if row.get(f"a{index}") is not None else ""
-            print(f"  {name}: {row.get(f'd{index}') or 0:,} giá trị khác nhau, {row.get(f'b{index}') or 0:,} trống{span}")
+            span = f", from {row.get(f'a{index}')} to {row.get(f'z{index}')}" if row.get(f"a{index}") is not None else ""
+            print(f"  {name}: {row.get(f'd{index}') or 0:,} different values, {row.get(f'b{index}') or 0:,} blank{span}")
     return failed
 
 
@@ -180,13 +180,13 @@ def check_roles(roles: List[str], tables: List[str], query: Callable[[str, str],
             raise
         except (RuntimeError, IndexError) as error:
             odd += 1
-            print(f"  NHẮC {role}: không thử được ({(str(error).splitlines() or [''])[0][:200]})")
+            print(f"  WARN {role}: could not be tried ({(str(error).splitlines() or [''])[0][:200]})")
             continue
         limited = [f"{t} {s:,}/{a:,}" for t, s, a in zip(tables, seen, everything) if s != a]
         empty = [t for t, s, a in zip(tables, seen, everything) if a and not s]
         odd += not limited or bool(empty)
-        note = "thấy toàn bộ dữ liệu" if not limited else ", ".join(limited)
-        print(f"  {'NHẮC' if not limited or empty else '    '} {role}: {note}" + (f"; không thấy dòng nào của {', '.join(empty)}" if empty else ""))
+        note = "sees all data" if not limited else ", ".join(limited)
+        print(f"  {'WARN' if not limited or empty else '    '} {role}: {note}" + (f"; sees no rows of {', '.join(empty)}" if empty else ""))
     return odd
 
 
@@ -206,7 +206,7 @@ def main() -> int:
         config = load_config()
         model = model_folder(args.report)
         if not model:
-            raise ValueError("không thấy thư mục .SemanticModel của báo cáo")
+            raise ValueError("the .SemanticModel folder of the report was not found")
         texts = read_folder(model)
         if args.profile is not None and args.dax:
             return print_profile(texts, args.profile, None)
@@ -220,20 +220,20 @@ def main() -> int:
             if args.roles:
                 roles = roles_in(texts)
                 if not roles:
-                    print("Model không có vai trò phân quyền nào.")
+                    print("The model has no security roles.")
                     return 0
                 return 1 if check_roles(roles, read_model(texts)[1], lambda dax, role: query_rows(client, dax, role)) else 0
             if args.profile is not None:
                 return 2 if print_profile(texts, args.profile, lambda dax: query_rows(client, dax)) else 0
             found, failed = run(checks, lambda dax: query_rows(client, dax))
     except (OSError, ConfigError, ValueError, KeyError, RuntimeError) as error:
-        print(f"Không kiểm tra được: {error}", file=sys.stderr)
+        print(f"Could not check: {error}", file=sys.stderr)
         return 2
     for line in found:
-        print(f"  NHẮC {line}")
+        print(f"  WARN {line}")
     for line in failed:
-        print(f"  chưa kiểm tra được {line}")
-    print(f"Đã chạy {len(checks) - len(failed)}/{len(checks)} phép kiểm tra, {len(found)} chỗ cần xem.")
+        print(f"  could not check {line}")
+    print(f"Ran {len(checks) - len(failed)}/{len(checks)} checks, {len(found)} places to look at.")
     return 1 if found else 2 if failed else 0
 
 

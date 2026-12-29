@@ -135,7 +135,7 @@ class Backup:
         if not self.folder:
             return ""
         prune(self.store)
-        return f"Đã sao lưu bản cũ. Hoàn tác: python harness/scripts/backup.py restore {self.folder.name} --apply"
+        return f"The old version is backed up. Undo: python harness/scripts/backup.py restore {self.folder.name} --apply"
 
 
 def drop_empty(folder: Path) -> None:
@@ -176,11 +176,11 @@ def pick(store: Path, name: Optional[str]) -> str:
     backups = read_backups(store)
     if name:
         if name not in backups:
-            raise ValueError(f"không có bản sao lưu {name}; xem bằng lệnh list")
+            raise ValueError(f"there is no backup {name}; see them with the list command")
         return name
     found = next((n for n, b in backups.items() if not b["restored"] and b["tool"] != RESTORE), None)
     if not found:
-        raise ValueError("chưa có bản sao lưu nào để khôi phục")
+        raise ValueError("there is no backup to restore")
     return found
 
 
@@ -228,22 +228,22 @@ def print_diff(restore: Restore, root: Path) -> None:
     for path, content in restore.changes.items():
         name = os.path.relpath(path, root) if path.is_relative_to(root) else str(path)
         if content is None:
-            print(f"\n{name}: file mới, chưa có lúc sao lưu")
+            print(f"\n{name}: new file, not there at the time of the backup")
             continue
         if not path.is_file():
-            print(f"\n{name}: đã bị xoá")
+            print(f"\n{name}: deleted")
             continue
         try:
             old, new = (data.decode("utf-8-sig").splitlines() for data in (content, path.read_bytes()))
         except UnicodeDecodeError:
-            print(f"\n{name}: đã đổi (không phải file chữ)")
+            print(f"\n{name}: changed (not a text file)")
             continue
         lines = [line for line in list(difflib.unified_diff(old, new, lineterm="", n=1))[2:]]
         print(f"\n{name}")
         for line in lines[:MAX_DIFF_LINES]:
             print(f"  {line}")
         if len(lines) > MAX_DIFF_LINES:
-            print(f"  ... và {len(lines) - MAX_DIFF_LINES} dòng nữa")
+            print(f"  ... and {len(lines) - MAX_DIFF_LINES} more lines")
 
 
 def reload_reports(paths: List[Path]) -> None:
@@ -274,45 +274,45 @@ def main() -> int:
         store = config.output_dir.resolve() / "backups"
         if args.command == "list":
             for name, item in read_backups(store).items():
-                done = ", đã khôi phục" if item["restored"] else ""
+                done = ", restored" if item["restored"] else ""
                 print(f"{name}  {item['tool']:<14} {len(item['files'])} file  {', '.join(item['targets'])}{done}")
             return 0
         if args.command == "save":
             backup = Backup(SAVE, config, args.targets)
             files = [path for target in args.targets for path in files_in(target)]
             if not files:
-                raise ValueError("không có file nào để sao lưu")
+                raise ValueError("there are no files to back up")
             for path in files:
                 backup.keep(path)
-            print(f"Đã lưu {len(files)} file.")
+            print(f"Saved {len(files)} files.")
             print(backup.message())
             return 0
         name = pick(store, args.id)
         restore = Restore(config, name)
-        print(f"Bản sao lưu {name} ({restore.manifest['tool']}): {len(restore.changes)} file khác hiện tại")
+        print(f"Backup {name} ({restore.manifest['tool']}): {len(restore.changes)} files differ from now")
         if args.command == "diff":
             print_diff(restore, config.root.resolve())
             return 0
         for path, content in restore.changes.items():
-            print(f"  {'xoá      ' if content is None else 'khôi phục'} {os.path.relpath(path) if path.is_relative_to(Path.cwd()) else path}")
+            print(f"  {'delete ' if content is None else 'restore'} {os.path.relpath(path) if path.is_relative_to(Path.cwd()) else path}")
         if restore.conflicts:
-            print("\nCác file này đã bị sửa tiếp sau lần sao lưu, khôi phục sẽ mất phần sửa đó:", file=sys.stderr)
+            print("\nThese files were changed again after the backup; restoring loses those changes:", file=sys.stderr)
             for path in restore.conflicts:
                 print(f"  {path}", file=sys.stderr)
             if not args.force:
-                print("Chưa ghi gì. Xem bằng lệnh diff; vẫn muốn khôi phục thì thêm --force.", file=sys.stderr)
+                print("Nothing written. Look at them with the diff command; to restore anyway, add --force.", file=sys.stderr)
                 return 1
         if not restore.changes:
             return 0
         if not args.apply:
-            print("Mới xem trước, chưa ghi gì. Thêm --apply để khôi phục.")
+            print("Preview only, nothing written. Add --apply to restore.")
             return 0
         message = restore.apply().message()
-        print(f"Đã khôi phục {len(restore.changes)} file.\n{message}")
+        print(f"Restored {len(restore.changes)} files.\n{message}")
         if config["autoReload"]:
             reload_reports(list(restore.changes))
     except (OSError, ConfigError, ValueError, KeyError) as error:
-        print(f"Lỗi: {error}", file=sys.stderr)
+        print(f"Error: {error}", file=sys.stderr)
         return 2
     return 0
 

@@ -130,25 +130,25 @@ def check_rows(rows: List[CardRow], results: Dict[str, Values], config: Optional
         for period, values in results.items():
             main, compared, change = (values.get(name) for name in (row.main, row.value, row.label))
             old, new = read_shown(compared), read_shown(change)
-            where = f"{row.place}: [{row.main}], {period}: {compared!r} và {change!r}"
+            where = f"{row.place}: [{row.main}], {period}: {compared!r} and {change!r}"
             if old is None or new is None:
                 if new is not None or (old is not None and old.value and main is not None):
                     found["K8"][where] = None
                 continue
             same = seen.setdefault((row.place, row.main, period, old.value), row)
             if old.value and same.value != row.value:
-                found["K9"][f"{row.place}: [{row.main}], {period}: [{same.value}] và [{row.value}] đều là {compared!r}"] = None
+                found["K9"][f"{row.place}: [{row.main}], {period}: [{same.value}] and [{row.value}] are both {compared!r}"] = None
             current = float(main or 0)
             if not follows(current, old, new):
-                found["K6"][f"{where}, số chính {current:,.4g}"] = None
+                found["K6"][f"{where}, main number {current:,.4g}"] = None
                 continue
             rate = rate_shown(change, values.get(row.label + FORMAT))
             if rate and not follows(current, old, rate):
-                found["K6"][f"{where}, số chính {current:,.4g}: tỉ lệ {rate.value:.1%} không khớp"] = None
+                found["K6"][f"{where}, main number {current:,.4g}: the rate {rate.value:.1%} does not match"] = None
                 continue
             direction = 1 if current > old.value + old.error else -1 if current < old.value - old.error else 0
             if direction and -direction in (new.arrow, rate.arrow if rate else 0):
-                found["K7"][f"{where}, số chính {current:,.4g}: mũi tên ngược chiều"] = None
+                found["K7"][f"{where}, main number {current:,.4g}: the arrow points the wrong way"] = None
             for name in row.colors:
                 color = values.get(name)
                 if direction and isinstance(color, str) and color:
@@ -158,17 +158,17 @@ def check_rows(rows: List[CardRow], results: Dict[str, Values], config: Optional
                     if row.main.lower() in lower_is_better:
                         better = not better
                     if color in (good, bad) and good != bad and (color == good) != better:
-                        found["K7"][f"{where}: màu [{name}] ngược ý nghĩa tốt/xấu"] = None
+                        found["K7"][f"{where}: the color [{name}] says the opposite of good/bad"] = None
     for (place, main), used in colors.items():
         if used.get(1, set()) & used.get(-1, set()):
-            found["K7"][f"{place}: [{main}]: tăng và giảm cùng một màu"] = None
+            found["K7"][f"{place}: [{main}]: up and down have the same color"] = None
         if any(len(shades) > 1 for shades in used.values()):
-            found["K7"][f"{place}: [{main}]: cùng chiều nhưng các dòng khác màu"] = None
+            found["K7"][f"{place}: [{main}]: same direction, but the rows differ in color"] = None
     messages = {
-        "K6": "thay đổi trên dòng phụ không khớp số chính và giá trị so sánh",
-        "K7": "mũi tên hoặc màu mâu thuẫn với số chính",
-        "K8": "có thay đổi mà không có giá trị so sánh, hoặc ngược lại",
-        "K9": "hai dòng ghi kỳ khác nhau nhưng cùng một giá trị so sánh",
+        "K6": "the change on a row does not match the main number and the compared value",
+        "K7": "the arrow or color contradicts the main number",
+        "K8": "a change without a compared value, or the other way round",
+        "K9": "two rows name different periods but have the same compared value",
     }
     return [(WARN if code == "K9" else ERROR, code, messages[code], list(items)) for code, items in found.items() if items]
 
@@ -179,11 +179,11 @@ def date_ranges(last: date) -> Dict[str, Tuple[date, date]]:
     before = month - timedelta(days=1)
     year_ago = before.replace(year=before.year - 1, day=1)
     return {
-        "tháng cuối đến ngày có dữ liệu": (month, last),
-        "trọn tháng trước đó": (before.replace(day=1), before),
-        "từ đầu năm": (last.replace(month=1, day=1), last),
-        "7 ngày cuối": (last - timedelta(days=6), last),
-        "một tháng của năm trước": (year_ago, (year_ago + timedelta(days=31)).replace(day=1) - timedelta(days=1)),
+        "last month up to the last day with data": (month, last),
+        "the whole month before": (before.replace(day=1), before),
+        "year to date": (last.replace(month=1, day=1), last),
+        "last 7 days": (last - timedelta(days=6), last),
+        "one month of last year": (year_ago, (year_ago + timedelta(days=31)).replace(day=1) - timedelta(days=1)),
     }
 
 
@@ -195,7 +195,7 @@ def query_rows(client: PowerBIMCPClient, query: str, role: str = "") -> List[Val
         request["impersonation"] = {"roles": [role]}
     result = client.call_tool("dax_query_operations", {"request": request})
     if not isinstance(result, dict) or "rows" not in (result.get("data") or {}):
-        raise RuntimeError(f"không đọc được kết quả truy vấn: {str(result)[:300]}")
+        raise RuntimeError(f"could not read the query result: {str(result)[:300]}")
     return result["data"]["rows"]
 
 
@@ -212,7 +212,7 @@ def measure_results(
     last = query_rows(client, f'EVALUATE ROW("d", MAXX(FILTER(VALUES({date_column}), NOT ({any_main})), {date_column}))')
     text = next(iter(last[0].values())) if last else None
     if not text:
-        raise RuntimeError("các chỉ số chính chưa có dữ liệu theo ngày nào")
+        raise RuntimeError("the main metrics have no data on any day")
     results = {}
     keys = {f"m{i}": (name, ref(name)) for i, name in enumerate(names)}
     for i, name in enumerate(sorted({row.label for row in rows})):
@@ -240,7 +240,7 @@ def check_cards(
     usable = [r for r in rows if {r.main, r.value, r.label, *r.colors} <= names]
     findings = check_card_rows(model, refs)
     if len(usable) < len(rows):
-        findings.append((ERROR, "M1", "dòng phụ trỏ tới measure không còn trong model", sorted({
+        findings.append((ERROR, "M1", "a row points to a measure that is no longer in the model", sorted({
             f"{r.place}: [{r.main}]" for r in rows if r not in usable})))
     if usable:
         date_column = config["dateColumn"] or detect_date_table(model["tables"], model["columns"])["daxRef"]
@@ -253,9 +253,9 @@ def check_cards(
 
 def report_findings(count: int, findings: List[Finding]) -> int:
     conflicts = [f for f in findings if f[1] != "K9"]  # K9 can be right for some date ranges: a person decides
-    print(f"\nKiểm tra ngữ nghĩa {count} dòng phụ của card: "
-          + ("không có dòng nào để kiểm tra." if not count else
-             "có mâu thuẫn, cần sửa." if conflicts else "không có mâu thuẫn với chỉ số chính."))
+    print(f"\nMeaning of {count} card rows checked: "
+          + ("there are no rows to check." if not count else
+             "there are contradictions to fix." if conflicts else "no contradictions with the main metrics."))
     for finding in findings:
         print_finding(finding, True)
     return 1 if conflicts else 0
@@ -278,7 +278,7 @@ def main() -> int:
             target_name=instance, output_json=config.output_dir / "semantic_model.json", wait_seconds=15)
         return report_findings(*check_cards(model, refs, config, instance, args.page))
     except (OSError, ConfigError, ValueError, KeyError, RuntimeError) as error:
-        print(f"Không kiểm tra được card: {error}", file=sys.stderr)
+        print(f"Could not check the cards: {error}", file=sys.stderr)
         return 2
 
 

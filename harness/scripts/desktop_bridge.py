@@ -47,13 +47,13 @@ BAR_WAIT_S = 10  # the "Refresh now" bar shows up a moment after a reload
 REFRESH_TIMEOUT_S = 900
 OPEN_TIMEOUT_S = 300
 SETTLE_S = 10  # Desktop can still come to the front a moment after the report is ready
-NO_REFRESH = ("Không refresh dữ liệu. Chỉ chạy lệnh refresh khi cần dữ liệu mới, "
-              "hoặc vừa đổi cột tính toán, bảng tính toán hay truy vấn nguồn.")
+NO_REFRESH = ("Data was not refreshed. Run the refresh command only when new data is needed, "
+              "or after a change to a calculated column, a calculated table or a source query.")
 
 UNSAVED = (
-    "Power BI Desktop đang có thay đổi chưa lưu, nạp lại sẽ làm mất chúng nên chưa áp dụng. "
-    "Nếu cần giữ: đừng bấm Save (sẽ ghi đè file vừa sửa), hãy ghi lại các thay đổi đó trước. "
-    "Nếu không cần: chạy lại với --discard-unsaved.")
+    "Power BI Desktop has unsaved changes that a reload would lose, so nothing was applied. "
+    "To keep them: do not press Save (it overwrites the files just edited), note those changes down first. "
+    "If they are not needed: run again with --discard-unsaved.")
 
 
 class BridgeError(RuntimeError):
@@ -78,7 +78,7 @@ def read_exactly(stream: BinaryIO, size: int) -> bytes:
     while len(data) < size:
         chunk = stream.read(size - len(data))
         if not chunk:
-            raise ConnectionLost("mất kết nối với Power BI Desktop")
+            raise ConnectionLost("lost the connection to Power BI Desktop")
         data += chunk
     return bytes(data)
 
@@ -89,7 +89,7 @@ def read_message(stream: BinaryIO) -> Dict[str, Any]:
         header += read_exactly(stream, 1)
     length = re.search(rb"content-length:\s*(\d+)", header, re.IGNORECASE)
     if not length:
-        raise BridgeError("Power BI Desktop trả lời sai định dạng")
+        raise BridgeError("Power BI Desktop answered in an unknown format")
     return json.loads(read_exactly(stream, int(length.group(1))))
 
 
@@ -117,7 +117,7 @@ class Desktop:
         if "error" in answer:
             data = answer["error"].get("data") or {}
             retry = (data.get("retryAfterMs") or 500) / 1000 if data.get("retryable") is True else None
-            raise BridgeError(data.get("message") or answer["error"].get("message", "lỗi không rõ"), retry)
+            raise BridgeError(data.get("message") or answer["error"].get("message", "unknown error"), retry)
         return answer.get("result") or {}
 
     def call(self, method: str, args: Optional[Dict[str, Any]] = None, timeout: float = TIMEOUT_S) -> Dict[str, Any]:
@@ -136,7 +136,7 @@ class Desktop:
             worker.start()
             worker.join(max(0.0, deadline - time.monotonic()))
             if worker.is_alive():
-                raise ConnectionLost(f"Power BI Desktop không trả lời sau {timeout:g} giây")
+                raise ConnectionLost(f"Power BI Desktop did not answer within {timeout:g} seconds")
             error = outcome.get("error")
             if error is None:
                 return outcome["result"]
@@ -150,12 +150,12 @@ class Desktop:
 
     def reload(self, model: bool = False) -> None:
         if not self.call(RELOAD, {"reloadModelDefinition": model}).get("success"):
-            raise BridgeError("Power BI Desktop từ chối nạp lại báo cáo")
+            raise BridgeError("Power BI Desktop refused to reload the report")
 
     def screenshot(self, page_id: str, scale: int = 1) -> bytes:
         payload = self.call(SNAPSHOT, {"pageId": page_id, "scale": scale}).get("payload")
         if not payload:
-            raise BridgeError(f"không chụp được trang {page_id}")
+            raise BridgeError(f"could not take a screenshot of page {page_id}")
         return base64.b64decode(payload)
 
 
@@ -205,20 +205,20 @@ def find_desktops(report: Path) -> List[int]:
 def connect(report: Path) -> Desktop:
     pids = find_desktops(report)
     if not pids:
-        raise BridgeError("báo cáo này chưa mở trong Power BI Desktop, hoặc bản Desktop chưa có Desktop Bridge")
+        raise BridgeError("this report is not open in Power BI Desktop, or this version of Desktop has no Desktop Bridge")
     if len(pids) > 1:
-        raise BridgeError("báo cáo này đang mở ở nhiều cửa sổ Power BI Desktop; hãy đóng bớt")
+        raise BridgeError("this report is open in several Power BI Desktop windows; close all but one")
     return Desktop(pids[0])
 
 
 def open_report(report: Path) -> str:
     """Open a report without taking the screen. Returns what to tell."""
     if find_desktops(report):
-        return "Báo cáo đã mở sẵn trong Power BI Desktop."
+        return "The report is already open in Power BI Desktop."
     names = [p for p in report.parent.glob("*.pbip") if opened_report(str(p)) and
              os.path.normcase(opened_report(str(p)).resolve()) == os.path.normcase(report.resolve())]
     if not names:
-        raise BridgeError(f"không tìm thấy file .pbip của {report.name}")
+        raise BridgeError(f"no .pbip file found for {report.name}")
     guard = Guard(Windows())
     start(names[0])
     begin, ready, looked = time.monotonic(), None, 0.0
@@ -227,7 +227,7 @@ def open_report(report: Path) -> str:
     while time.monotonic() - begin < OPEN_TIMEOUT_S:
         now = time.monotonic()
         if ready and now - ready > SETTLE_S:
-            return "Đã mở báo cáo, nằm phía sau các cửa sổ khác."
+            return "The report is open, behind the other windows."
         if now - looked > (0.3 if not guard.started else 2):
             looked = now
             if not guard.started:
@@ -240,7 +240,7 @@ def open_report(report: Path) -> str:
                 checking.start()
         guard.tick()
         time.sleep(0.02)
-    raise BridgeError(f"sau {OPEN_TIMEOUT_S} giây báo cáo vẫn chưa mở xong; hãy xem Power BI Desktop có hỏi gì không")
+    raise BridgeError(f"the report is still not open after {OPEN_TIMEOUT_S} seconds; see whether Power BI Desktop is asking something")
 
 
 # --- "Refresh now" -----------------------------------------------------------
@@ -322,7 +322,7 @@ def press_refresh(pid: int, wait: float, timeout: float, text: str) -> str:
         return "timeout"
     answer = result.stdout.strip().splitlines()[-1:] or [""]
     if answer[0] not in ("none", "done", "timeout"):
-        raise BridgeError("không đọc được cửa sổ Power BI Desktop")
+        raise BridgeError("could not read the Power BI Desktop window")
     return answer[0]
 
 
@@ -332,12 +332,12 @@ def refresh_now(pid: int, wait: float = BAR_WAIT_S, timeout: float = REFRESH_TIM
     try:
         answer = press_refresh(pid, wait, timeout, text)
     except (OSError, BridgeError) as error:
-        return False, f"Chưa tự bấm {text}: {error}."
+        return False, f"Could not press {text}: {error}."
     if answer == "none":
         return True, ""
     if answer == "done":
-        return True, f"Đã bấm {text} và tính lại xong. Nhấn Ctrl+S để giữ kết quả."
-    return False, f"Đã bấm {text} nhưng sau {timeout:g} giây chưa xong; hãy xem Power BI Desktop có báo lỗi không."
+        return True, f"Pressed {text}, and the calculation is done. Press Ctrl+S to keep the result."
+    return False, f"Pressed {text}, but it is not done after {timeout:g} seconds; see whether Power BI Desktop shows an error."
 
 
 # --- Reloading ---------------------------------------------------------------
@@ -355,8 +355,8 @@ def apply_changes(report: Path, model: bool = False, discard_unsaved: bool = Fal
             desktop.reload(model)
             pid = desktop.pid
     except (OSError, BridgeError) as error:
-        return False, f"Chưa tự áp dụng vào Power BI Desktop: {error}."
-    message = "Đã áp dụng vào Power BI Desktop đang mở."
+        return False, f"Not applied to Power BI Desktop: {error}."
+    message = "Applied to the open Power BI Desktop."
     if not model:
         return True, message
     if not refresh_button:
@@ -430,7 +430,7 @@ class Watcher:
             return "settling"
         broken = invalid_json(changed)
         if broken:
-            self.notice(f"Chưa áp dụng: JSON sai cú pháp trong {broken}")
+            self.notice(f"Not applied: invalid JSON in {broken}")
             return "invalid-json"
         if unsaved and not self.discard_unsaved:
             self.notice(UNSAVED)
@@ -440,7 +440,7 @@ class Watcher:
         self.last_notice = ""
         with_model = any(self.model in path.parents for path in changed)
         self.desktop.reload(with_model)
-        self.log(f"Đã áp dụng {len(changed)} file{' (cả semantic model)' if with_model else ''}")
+        self.log(f"Applied {len(changed)} files{' (with the semantic model)' if with_model else ''}")
         note = self.refresh() if with_model and self.refresh else ""
         if note:
             self.log(note)
@@ -452,14 +452,14 @@ def watch(report: Path, discard_unsaved: bool, refresh_button: str = "") -> None
         model = desktop.state().get("semanticModelDir") or report.with_suffix(".SemanticModel")
         refresh = (lambda: refresh_now(desktop.pid, text=refresh_button)[1]) if refresh_button else None
         watcher = Watcher(desktop, report, Path(model), discard_unsaved, refresh=refresh)
-        print(f"Đang theo dõi {report}\nBấm Ctrl+C để dừng.")
+        print(f"Watching {report}\nPress Ctrl+C to stop.")
         while True:
             try:
                 watcher.tick()
             except ConnectionLost:
                 raise
             except BridgeError as error:
-                print(f"Lỗi: {error}", file=sys.stderr)
+                print(f"Error: {error}", file=sys.stderr)
             time.sleep(INTERVAL_S)
 
 
@@ -467,7 +467,7 @@ def take_screenshots(report: Path, output: Path, only: Optional[str]) -> None:
     pages = [json.loads(p.read_text(encoding="utf-8-sig")) for p in sorted(report.glob("definition/pages/*/page.json"))]
     pages = [p for p in pages if only is None or only.casefold() in (p["displayName"].casefold(), p["name"].casefold())]
     if not pages:
-        raise BridgeError("không tìm thấy trang nào")
+        raise BridgeError("no page found")
     output.mkdir(parents=True, exist_ok=True)
     with connect(report) as desktop:
         for page in pages:
@@ -477,22 +477,22 @@ def take_screenshots(report: Path, output: Path, only: Optional[str]) -> None:
             try:
                 path.write_bytes(desktop.screenshot(page["name"]))
             except ConnectionLost as error:
-                raise ConnectionLost(f"{error}. Cửa sổ thu nhỏ thì không chụp được; hãy nhờ người dùng mở nó lên, không cần để ở trên cùng") from error
-            print(f"Đã chụp {path}")
+                raise ConnectionLost(f"{error}. A minimized window cannot be captured; ask the user to restore it, it does not have to be in front") from error
+            print(f"Captured {path}")
 
 
 def print_status() -> None:
     pids = desktop_pids()
     if not pids:
-        print("Không có cửa sổ Power BI Desktop nào có Desktop Bridge.")
+        print("No Power BI Desktop window has a Desktop Bridge.")
     for pid in pids:
         try:
             with Desktop(pid) as desktop:
                 state = desktop.state(timeout=10)
-            unsaved = "có thay đổi chưa lưu" if state.get("hasUnsavedChanges") is True else "đã lưu"
-            print(f"{pid}  {unsaved}  {state.get('currentFilePath') or '(chưa lưu thành file)'}")
+            unsaved = "unsaved changes" if state.get("hasUnsavedChanges") is True else "saved"
+            print(f"{pid}  {unsaved}  {state.get('currentFilePath') or '(not saved to a file yet)'}")
         except (OSError, BridgeError) as error:
-            print(f"{pid}  không đọc được: {error}")
+            print(f"{pid}  could not be read: {error}")
 
 
 def main() -> int:
@@ -518,7 +518,7 @@ def main() -> int:
         return 0
     report = report_folder(args.report).resolve()
     if not (report / "definition").is_dir():
-        print(f"Không phải thư mục .Report định dạng PBIR: {report}", file=sys.stderr)
+        print(f"Not a .Report folder in PBIR format: {report}", file=sys.stderr)
         return 2
     try:
         config = load_config()
@@ -530,12 +530,12 @@ def main() -> int:
             with connect(report) as desktop:
                 pid = desktop.pid
             finished, message = refresh_now(pid, wait=0, text=config["refreshButton"])
-            print(message or "Power BI Desktop không yêu cầu refresh.", file=sys.stdout if finished else sys.stderr)
+            print(message or "Power BI Desktop does not ask for a refresh.", file=sys.stdout if finished else sys.stderr)
             return 0 if finished else 1
         if args.command == "reload":
             broken = invalid_json(list(snapshot(report)))
             if broken:
-                raise BridgeError(f"JSON sai cú pháp trong {broken}")
+                raise BridgeError(f"invalid JSON in {broken}")
             applied, message = apply_changes(report, args.model, args.discard_unsaved, button)
             print(message, file=sys.stdout if applied else sys.stderr)
             return 0 if applied else 1
@@ -545,7 +545,7 @@ def main() -> int:
     except KeyboardInterrupt:
         return 0
     except (OSError, BridgeError, ConfigError) as error:
-        print(f"Lỗi: {error}", file=sys.stderr)
+        print(f"Error: {error}", file=sys.stderr)
         return 1
     return 0
 
